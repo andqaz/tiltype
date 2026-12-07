@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.9.4
+
+- Enable learning from typed words and accepted suggestions in the desktop package, with optional local profile storage.
+- Use corpus evidence after short prompts and completed words to stabilize Kazakh and Russian language selection.
+
+## 1.9.3
+
+- Use Russian case, number and gender agreement to select inflected words in context.
+- Favor well-supported continuations of the last two words while the prefix is being typed.
+
+## 1.9.2
+
+- Prioritize terms repeated in the document when their surrounding words or repeated usage support the completion.
+- Show frequency-ranked word forms directly when typing at the start of a sentence with enough dictionary matches.
+
+## 1.9.1
+
+- Rank word completions using conversational frequencies and transitions learned for Russian, Kazakh and English.
+- Normalize sentence-initial case when scoring context. Require a dictionary or document match for generated word endings.
+
+## 1.9.0
+
+- While a word is being typed, match its prefix against offline word forms and rank candidates using the surrounding text.
+- Reuse words from the document and preserve the case already typed. Only offer endings that save at least one keystroke with Tab.
+- Keep phrase prediction available after a space on Russian, Kazakh, English and mixed-language documents.
+
+## 1.8.1
+
+- Tab accepts one word at a time or the entire suggestion, according to the editor setting.
+- Repeated Tab presses retain the selected phrase while the editor confirms each insertion.
+- Updated the shared offline Russian, Kazakh and English model using a mix of editorial text and speech.
+
 ## 1.7.0
 
 - Unified dictionary and neural predictions in TilType AI. Choose word completion,

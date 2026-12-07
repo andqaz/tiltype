@@ -4,7 +4,7 @@
  */
 "use strict";
 
-/** @typedef {{ paragraphId: string, position: number, before: string, history?: string, documentTopic?: [string, number][] }} PredictionCaret */
+/** @typedef {{ paragraphId: string, position: number, before: string, paragraphTail?: boolean, history?: string, documentTopic?: [string, number][], priorText?: string, typed?: string }} PredictionCaret */
 /** @typedef {Partial<Record<DictionaryLanguage, Record<string, string>>>} PredictionModels */
 /** @typedef {{ contexts: Record<string, string>, suffixes: Record<string, string>, defaultWord: string }} FallbackModel */
 /** @typedef {Partial<Record<DictionaryLanguage, FallbackModel>>} FallbackModels */
@@ -182,18 +182,28 @@ function readPredictionCaret() {
   const paragraph = document.GetCurrentParagraph();
   if (!range || !paragraph || range.GetStartPos() !== range.GetEndPos()) return null;
   if (document.GetCurrentSentence("after").trim()) return null;
-  const before = document.GetCurrentSentence("before").slice(-600);
-  if (!/\p{L} $/u.test(before)) return null;
+  let before = document.GetCurrentSentence("before").slice(-600);
+  const accepted = Asc.scope?.tiltypeAcceptedSuffix;
+  if (accepted) {
+    const tail = paragraph.GetText({Numbering:false, Math:false}).replace(/[\r\n]+$/u, "").slice(-600);
+    if (!tail.replaceAll("’", "'").endsWith(accepted.replaceAll("’", "'"))) return null;
+    before = tail;
+  }
+  const typed = Asc.scope?.tiltypePredictionPrefix;
+  if (typed) {
+    if (before.match(/\p{L}+$/u)?.[0] !== typed) return null;
+  } else if (!accepted && !/\p{L}(?:[,;:]|[ \t]+(?:[—–]|1[0-9]{3}|20[0-9]{2}))? $/u.test(before)) return null;
   const position = range.GetStartPos();
   /** @type {PredictionCaret} */
-  const caret = { paragraphId: paragraph.GetInternalId(), position, before };
+  const caret = { paragraphId: paragraph.GetInternalId(), position, before, ...(accepted && {paragraphTail:true}) };
   if (!Asc.scope?.tiltypeReadDocumentHistory || typeof document.GetRange !== "function" || position <= before.length) return caret;
   const historyLimit = 4096;
   try {
-    const start = Math.max(0, position - historyLimit - before.length);
+    const start = Asc.scope?.tiltypeFullHistory ? 0 : Math.max(0, position - historyLimit - before.length);
     const separators = { ParaSeparator: "\n", TableRowSeparator: "\n", NewLineSeparator: "\n" };
     const source = document.GetRange(start, position);
     const text = source?.GetText(separators);
+    if (Asc.scope?.tiltypeFullHistory && typeof text === "string" && text.endsWith(before)) caret.priorText = text.slice(0,-before.length);
     if (typeof text === "string" && text.endsWith(before)) caret.history = text.slice(0, -before.length).slice(-historyLimit);
     if (caret.paragraphId !== Asc.scope.tiltypeDocumentTopicParagraph) {
       // Возвращаем сжатую тему, сохраняя соседние предложения в отдельном поле.
@@ -221,7 +231,8 @@ function applyPredictionAtCaret() {
   const range = document.GetRangeBySelect();
   if (!range || range.GetStartPos() !== caret.position || range.GetEndPos() !== caret.position ||
       document.GetCurrentParagraph()?.GetInternalId() !== caret.paragraphId ||
-      !document.GetCurrentSentence("before").endsWith(caret.before) ||
+      !(caret.paragraphTail ? document.GetCurrentParagraph()?.GetText({Numbering:false, Math:false}).replace(/[\r\n]+$/u, "") :
+        document.GetCurrentSentence("before"))?.endsWith(caret.before) ||
       document.GetCurrentSentence("after").trim()) return false;
   return text ? document.EnterText(text) : document.InsertParagraphBreak();
 }

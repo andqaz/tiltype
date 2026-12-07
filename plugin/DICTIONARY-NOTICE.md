@@ -1,5 +1,11 @@
 # Dictionary sources
 
+Russian inflection data in the desktop lexicon is adapted from the
+[OpenCorpora dictionary](https://opencorpora.org/dict.php), distributed under
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+TilType extracts lemmas and grammatical features using pymorphy3 and
+pymorphy3-dicts-ru 2.4.417150.4580142. The derived grammar table uses the same license.
+
 The frequency lists are adapted from the Leipzig Corpora Collection, Leipzig
 University ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 English and Russian also use the 2018 English and Russian 50k lists by Hermit Dave
@@ -74,7 +80,18 @@ use MIT. Nano ID's license is in `licenses/NanoID.license`.
 The RU, KK and EN topic tables contain aggregate counts of short continuations
 from the expanded TilType training corpus (Wikipedia contributors, GNOME user
 documentation and translations, Taskmaster, OpenAssistant, Matreshka and ISSAI
-Kazakh Speech Corpus 2) and the Leipzig news collections rus_news_2024_100K,
-eng_news_2024_100K and kaz_news_2020_30K credited above. Counts are grouped by
-24 topics and deduplicated within each training record. See TRAINING-NOTICE.md
+Kazakh Speech Corpus 2) and the Leipzig collections credited above. Russian and
+English use the 100K news samples from 2024, the 300K news samples from 2023
+and 2024, and the 300K Wikipedia samples (Russian 2021, English 2016).
+Kazakh uses the 30K news sample from 2020 and the 300K Wikipedia samples from
+2014, 2016 and 2021, plus the 100K Wikipedia samples from 2010 and 2021.
+The tables also use Tatoeba sentences and additional dialogue and transcript
+records from Taskmaster, OpenAssistant, Matreshka and KSC2, as credited above
+and in TRAINING-NOTICE.md. Counts are grouped by 58 topics. Identical records count
+once and each record contributes at most once to each sequence per topic. See TRAINING-NOTICE.md
 for the dialogue and Wikipedia source credits.
+
+The Kazakh phrase index also includes two-word continuations after a one- or
+two-word context, counted from the same Kazakh training sources. Each distinct
+context and outcome contributes at most once per record. The frequency estimate
+includes observations where a segment ended before a full continuation.

@@ -194,6 +194,7 @@
       caretPrefix = remaining;
       prefix = remaining;
       renderSuggestions();
+      if (modelOnly) schedulePrefixPrediction();
     });
   }
 
@@ -236,7 +237,7 @@
         if (typed && !caret.before.endsWith(typed)) return;
         const separator = afterInsertion && !/\s$/u.test(caret.before) ? " " : "";
         const before = typed ? caret.before.slice(0, -typed.length) : caret.before + separator;
-        if (manual && !manual.consumed && before.endsWith(manual.word + " ")) {
+        if (manual && !manual.consumed && before.toLowerCase().endsWith(manual.word.toLowerCase() + " ")) {
           manual.consumed = true;
           personal?.observe(before.slice(0,-manual.word.length-1), manual.word, options.language, caret.paragraphId, caret.position);
         }
@@ -252,7 +253,20 @@
             .map(({word}) => newSentence ? word.charAt(0).toUpperCase() + word.slice(1) : word);
         }
         if (revision !== inputRevision || dismissed || formatToolbar?.visible) return;
-        if (personal && !remainder) {
+        if (personal && modelOnly && typed) {
+          const form = personal.preferredWord(before,typed,options.language);
+          const ranked = personal.rank(typed,choices,options.language,true);
+          const partial = typed.toLowerCase();
+          // В знакомой фразе учитываем персональную форму. Общая частота
+          // слова не должна перебивать согласование в новом окружении.
+          const primary = before.trim() ? choices[0] : undefined;
+          const words = [form,primary,...ranked].filter(word => word && word.length >= typed.length + 2 &&
+            word.toLowerCase().startsWith(partial)).map(word => {
+              const tail = word.slice(typed.length);
+              return typed + (typed === typed.toUpperCase() ? tail.toUpperCase() : tail);
+            });
+          choices = [...new Set(words)].slice(0,3);
+        } else if (personal && !remainder) {
           const ranked = personal.rank(before,choices,options.language);
           const phrases = options.predictionMode === "phrases" || options.predictionMode === "gru";
           choices = phrases ? ranked : ranked.filter(s => !s.includes(" "));
@@ -319,7 +333,9 @@
     plugin.callCommand(applyPredictionAtCaret, false, true, (applied) => {
       if (text && applied === true) {
         const before = typed ? caret.before.slice(0,-typed.length) : caret.before;
-        personal?.learn(before, accepted, correctionSettings.read().language, true);
+        const lang = correctionSettings.read().language;
+        if (typed && !accepted.includes(" ")) personal?.learnWord(typed,accepted,lang,before);
+        else personal?.learn(before,accepted,lang,true);
       }
       if (transaction) {
         if (pendingStep !== transaction) return;
@@ -353,6 +369,18 @@
     const height = helper.getItemsHeight(Math.min(items.length, VISIBLE_ROWS));
     helper.show(POPUP_WIDTH, height, false);
     previewItems();
+  }
+
+  /** Заказывает прогноз для текущего префикса после короткой паузы ввода. */
+  function schedulePrefixPrediction() {
+    if (phraseTimer !== undefined) clearTimeout(phraseTimer);
+    const settings = correctionSettings.read();
+    if (!supportsCorrection || prefix.length < 2 || !settings.nextWord ||
+        (!modelOnly && settings.predictionMode !== "phrases" && settings.predictionMode !== "gru")) return;
+    const revision = inputRevision;
+    phraseTimer = setTimeout(() => {
+      if (revision === inputRevision && !dismissed) requestPrediction(undefined, prefix);
+    }, 100);
   }
 
   /** @param {string} word */
@@ -437,15 +465,7 @@
     renderSuggestions();
     if (phraseTimer !== undefined) clearTimeout(phraseTimer);
     if (predictAfterClear) requestPrediction(undefined, "", observation);
-    else if (supportsCorrection && prefix.length >= 2) {
-      const settings = correctionSettings.read();
-      if (settings.nextWord && (settings.predictionMode === "phrases" || settings.predictionMode === "gru")) {
-        const revision = inputRevision;
-        phraseTimer = setTimeout(() => {
-          if (revision === inputRevision && !dismissed) requestPrediction(undefined, prefix);
-        }, 100);
-      }
-    }
+    else schedulePrefixPrediction();
   }
 
   plugin.init = () => {
@@ -566,4 +586,3 @@
     plugin.executeCommand("close", "");
   };
 })();
-

@@ -5,12 +5,12 @@
 "use strict";
 
 /** @typedef {"dictionary" | "word" | "phrases" | "gru"} PredictionMode */
-/** @typedef {{ formatToolbar: boolean, spelling: boolean, layout: boolean, proofing: boolean, punctuation: boolean, spaceAfterTab: boolean, nextWord: boolean, predictionMode: PredictionMode, predictionHistory: boolean, language: DictionaryLanguage | "auto" }} CorrectionSettings */
+/** @typedef {{ personalLearning?: string, formatToolbar: boolean, spelling: boolean, layout: boolean, proofing: boolean, punctuation: boolean, tabByWord: boolean, spaceAfterTab: boolean, nextWord: boolean, predictionMode: PredictionMode, predictionHistory: boolean, language: DictionaryLanguage | "auto" }} CorrectionSettings */
 
 const correctionSettings = (() => {
   const storageKey = "autocomplete-ru-kk-en.corrections";
   /** @type {CorrectionSettings} */
-  let current = { formatToolbar: true, spelling: false, layout: false, proofing: true, punctuation: true, spaceAfterTab: false,
+  let current = { tabByWord: true, personalLearning: "document", formatToolbar: true, spelling: false, layout: false, proofing: true, punctuation: true, spaceAfterTab: false,
     nextWord: true, predictionMode: "phrases", predictionHistory: true, language: "auto" };
 
   /**
@@ -33,16 +33,21 @@ const correctionSettings = (() => {
     const predictionMode = mode === "word" || mode === "dictionary" || mode === "gru" ? mode : "phrases";
     const predictionHistory = !("predictionHistory" in value) || value.predictionHistory === true;
     const formatToolbar = !("formatToolbar" in value) || value.formatToolbar === true;
-    return { formatToolbar, spelling, layout, language, proofing, punctuation, spaceAfterTab, nextWord, predictionMode, predictionHistory };
+    const personalLearning = "personalLearning" in value && (value.personalLearning === "off" || value.personalLearning === "profile") ? value.personalLearning : "document";
+    const tabByWord = !("tabByWord" in value) || value.tabByWord !== false;
+    return { tabByWord, personalLearning, formatToolbar, spelling, layout, language, proofing, punctuation, spaceAfterTab, nextWord, predictionMode, predictionHistory };
   }
 
-  /** Возвращает текущие настройки профиля редактора. */
+  /** Возвращает текущие настройки профиля редактора. @returns {CorrectionSettings} */
   function read() {
     try {
       const text = localStorage.getItem(storageKey);
       if (text) current = parse(JSON.parse(text)) ?? current;
     } catch (error) {
       console.warn("Autocomplete: unable to read preferences", error);
+    }
+    if (typeof document !== "undefined" && document.documentElement?.dataset?.writer === "shared") {
+      return { ...current, spelling: false, layout: false, proofing: false, predictionMode: "phrases" };
     }
     return current;
   }
@@ -62,6 +67,14 @@ const correctionSettings = (() => {
 
 const settingsLabels = {
   en: {
+    tabMode: "Insert with Tab",
+    tabWord: "One word at a time",
+    tabPhrase: "Entire suggestion",
+    learning: "Learn from typing and accepted suggestions",
+    learningOff: "Off",
+    learningDocument: "In this document",
+    learningProfile: "On this computer",
+
     title: "TilType AI settings",
     formatToolbar: "Show the formatting toolbar when text is selected",
     spelling: "Correct common spelling mistakes",
@@ -84,6 +97,14 @@ const settingsLabels = {
     error: "Could not save settings.",
   },
   ru: {
+    tabMode: "Вставка по Tab",
+    tabWord: "По одному слову",
+    tabPhrase: "Вся подсказка",
+    learning: "Обучение по набору и выбору подсказок",
+    learningOff: "Выключено",
+    learningDocument: "В этом документе",
+    learningProfile: "На этом компьютере",
+
     title: "Настройки TilType AI",
     formatToolbar: "Показывать панель форматирования при выделении текста",
     spelling: "Исправлять частые опечатки",
@@ -106,6 +127,14 @@ const settingsLabels = {
     error: "Не удалось сохранить настройки.",
   },
   kk: {
+    tabMode: "Tab арқылы енгізу",
+    tabWord: "Бір сөзден",
+    tabPhrase: "Ұсынысты толық енгізу",
+    learning: "Терілген мәтін мен таңдалған ұсыныстардан үйрену",
+    learningOff: "Өшірулі",
+    learningDocument: "Осы құжатта",
+    learningProfile: "Осы компьютерде",
+
     title: "TilType AI баптаулары",
     formatToolbar: "Мәтін таңдалғанда пішімдеу тақтасын көрсету",
     spelling: "Жиі кездесетін теру қателерін түзету",

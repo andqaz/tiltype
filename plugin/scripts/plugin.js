@@ -43,6 +43,7 @@
   const sdk = Reflect.get(window, "Asc");
   /** @type {EditorPlugin} */
   const plugin = sdk.plugin;
+  const modelOnly = typeof document !== "undefined" && document.documentElement?.dataset?.writer === "shared";
   const POPUP_WIDTH = 240;
   const VISIBLE_ROWS = 7;
   const TAB_KEY = 9;
@@ -62,9 +63,14 @@
   let deletionRequested = false;
   /** @type {SuggestionItem[]} */
   let items = [];
+  const personal = typeof tiltypePersonalModel === "undefined" ? undefined : tiltypePersonalModel;
+  /** @type {{word:string, consumed:boolean}|undefined} */
+  let observation;
   let predictAfterClear = false;
-  /** @type {{ caret: PredictionCaret, options: string[] } | null} */
+  /** @type {{ caret: PredictionCaret, options: string[], typed: string, separator?: string, trailingSpace?: boolean } | null} */
   let prediction = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let phraseTimer;
   let inputRevision = 0;
   let typingRevision = 0;
   /** @type {{ paragraphId: string, position: number, until: number, terms: [string, number][] } | undefined} */
@@ -76,6 +82,9 @@
   let supportsCaretRead = false;
   let dismissed = false;
   let addSpaceToSelection = false;
+  let acceptingTab = false;
+  /** @type {{queued: number} | null} Повторные Tab до подтверждения очередного слова редактором. */
+  let pendingStep = null;
   /** @type {{ language: LayoutLanguage, time: number } | null} */
   let layoutContext = null;
   /** @type {(() => void) | undefined} */
@@ -86,13 +95,66 @@
   /** @type {ReturnType<typeof installFormatToolbar> | undefined} */
   let formatToolbar;
 
+  /** @type {ReturnType<typeof createInlinePreview>} */
+  let inline;
+  const wordContext = typeof tiltypeWordContext === "undefined" ? undefined : tiltypeWordContext;
+  /** @type {string|undefined} Контекст текущего словарного списка, подтверждённый редактором. */
+  let wordBefore;
+  let previewReady = false;
+  function resetPreview() {
+    previewReady = false;
+    inline?.hide();
+  }
+
+  /** Проверяет актуальность списка после асинхронного чтения курсора. */
+  function previewItems() {
+    const readWordContext = supportsCorrection && wordContext && /^[а-яёәғқңөұүһі]{3,}$/iu.test(prefix) && !prediction;
+    if (!readWordContext && (!items.length || !inline)) return;
+    if (prediction?.caret.paragraphTail) {
+      previewReady = true;
+      updatePreview();
+      return;
+    }
+    const snapshot = items;
+    const revision = inputRevision;
+    plugin.callCommand(canPreviewAtCaret, false, false, valid => {
+      if (items !== snapshot || revision !== inputRevision) return;
+      if (valid && typeof valid === "object" && "before" in valid && typeof valid.before === "string" &&
+          !prediction && prefix && valid.before.endsWith(prefix) && (!items.length || (helper.getSelectedItem()?.id ?? items[0].id) === items[0].id)) {
+        wordBefore = valid.before.slice(0,-prefix.length);
+        const language = correctionSettings.read().language;
+        const choice = wordContext?.choose(wordBefore,prefix,items.map(i=>i.text),dictionaries.ru,language) ??
+          personal?.preferredWord(wordBefore,prefix,language);
+        if (choice && items[0]?.text !== choice) {
+          const words = [choice,...items.map(i=>i.text).filter(s=>s!==choice)].slice(0,10);
+          items = words.map((text,index)=>({id:revision+"-form-"+index,text}));
+          helper.setItems(items);
+          if (!snapshot.length) helper.show(POPUP_WIDTH,helper.getItemsHeight(items.length),false);
+        }
+      }
+      if (!items.length || !(valid === true || valid && typeof valid === "object" && "visible" in valid && valid.visible)) return;
+      previewReady = true;
+      updatePreview();
+    });
+  }
+
+  function updatePreview() {
+    if (!previewReady || !inline) return;
+    const selected = helper.getSelectedItem() ?? items[0];
+    if (selected) inline.show((prediction?.separator ?? "") + selected.text.slice((prediction?.typed ?? prefix).length),
+      items.length === 1, sdk.plugin.theme?.type === "dark", prediction?.caret.before ?? prefix);
+  }
+
   function hideSuggestions() {
+    resetPreview();
     items = [];
     prediction = null;
     if (!formatToolbar?.visible) helper.unShow();
   }
 
   function clearInput() {
+    pendingStep = null;
+    if (phraseTimer !== undefined) clearTimeout(phraseTimer);
     inputRevision += 1;
     prefix = "";
     caretPrefix = "";
@@ -100,17 +162,20 @@
     deletionRequested = false;
     skipCorrection = "";
     dismissed = false;
+    observation = undefined;
     predictAfterClear = false;
     hideSuggestions();
   }
 
   function handleEditorClear() {
+    if (pendingStep) return;
     const previous = prefix || recovery?.previous || "";
     const deletion = deletionRequested || recovery?.deletion === true;
     const shouldPredict = predictAfterClear;
+    const completedWord = observation;
     clearInput();
     if (shouldPredict) {
-      requestPrediction();
+      requestPrediction(undefined, "", completedWord);
       return;
     }
     if (!supportsCaretRead || (!deletion && !previous)) return;
@@ -129,25 +194,33 @@
       caretPrefix = remaining;
       prefix = remaining;
       renderSuggestions();
+      if (modelOnly) schedulePrefixPrediction();
     });
   }
 
-  /** @param {{ paragraphId: string, before: string }} [afterInsertion] */
-  function requestPrediction(afterInsertion) {
+  /** @param {{ paragraphId?: string, before: string, remainder?: string, trailingSpace?: boolean }} [afterInsertion] @param {string} [typed] @param {{word:string,consumed:boolean}} [manual] */
+  function requestPrediction(afterInsertion, typed = "", manual) {
     const revision = inputRevision;
     const options = correctionSettings.read();
     if (!options.nextWord || formatToolbar?.visible) return;
     if (documentTopic && documentTopic.until <= Date.now()) documentTopic = undefined;
-    sdk.scope = { ...sdk.scope, tiltypeReadDocumentHistory: options.predictionHistory &&
+    sdk.scope = { ...sdk.scope, tiltypeFullHistory: typeof document !== "undefined" && document.documentElement?.dataset?.compact === "true", tiltypePredictionPrefix: typed, tiltypeAcceptedSuffix: afterInsertion?.before, tiltypeReadDocumentHistory: options.predictionHistory &&
       (options.predictionMode === "phrases" || options.predictionMode === "gru"),
       tiltypeDocumentTopicParagraph: documentTopic?.paragraphId };
+    const transaction = afterInsertion?.remainder ? pendingStep : null;
     plugin.callCommand(readPredictionCaret, false, false, async (result) => {
       if (revision !== inputRevision || !result || typeof result !== "object" ||
           !("before" in result) || typeof result.before !== "string" ||
           !("paragraphId" in result) || typeof result.paragraphId !== "string" ||
-          !("position" in result) || typeof result.position !== "number") return;
-      if (afterInsertion && (result.paragraphId !== afterInsertion.paragraphId ||
-          !result.before.replaceAll("’", "'").endsWith(afterInsertion.before.replaceAll("’", "'")))) return;
+          !("position" in result) || typeof result.position !== "number") {
+        if (transaction && pendingStep === transaction) clearInput();
+        return;
+      }
+      if (afterInsertion && ((afterInsertion.paragraphId && result.paragraphId !== afterInsertion.paragraphId) ||
+          !result.before.replaceAll("’", "'").endsWith(afterInsertion.before.replaceAll("’", "'")))) {
+        if (transaction && pendingStep === transaction) clearInput();
+        return;
+      }
       if (documentTopic && (documentTopic.paragraphId !== result.paragraphId || result.position < documentTopic.position)) {
         documentTopic = undefined;
       }
@@ -156,16 +229,75 @@
           typeof item[1] === "number" && Number.isFinite(item[1]));
         documentTopic = { paragraphId: result.paragraphId, position: result.position, until: Date.now() + 15_000, terms };
       }
-      const caret = { before: result.before, paragraphId: result.paragraphId, position: result.position,
+      const caret = { priorText: "priorText" in result && typeof result.priorText === "string" ? result.priorText : "", before: result.before, paragraphId: result.paragraphId, position: result.position,
+        paragraphTail: "paragraphTail" in result && result.paragraphTail === true,
         history: "history" in result && typeof result.history === "string" ? result.history : undefined,
         documentTopic: options.predictionHistory ? documentTopic?.terms : undefined };
       try {
-        const choices = await tiltypePredictionEngine.suggest(caret, options);
-        if (revision !== inputRevision || !choices.length) return;
-        prediction = { caret, options: choices };
+        if (typed && !caret.before.endsWith(typed)) return;
+        const separator = afterInsertion && !/\s$/u.test(caret.before) ? " " : "";
+        const before = typed ? caret.before.slice(0, -typed.length) : caret.before + separator;
+        if (manual && !manual.consumed && before.toLowerCase().endsWith(manual.word.toLowerCase() + " ")) {
+          manual.consumed = true;
+          personal?.observe(before.slice(0,-manual.word.length-1), manual.word, options.language, caret.paragraphId, caret.position);
+        }
+        const remainder = afterInsertion?.remainder;
+        let choices = remainder ? [remainder] : modelOnly ? await tiltypePredictionEngine.suggest({ ...caret, before, typed }, options) :
+          await tiltypePredictionEngine.suggest({ ...caret, before }, options);
+        if (!modelOnly && !choices.length && afterInsertion && (options.predictionMode === "phrases" || options.predictionMode === "gru")) {
+          const models = await tiltypePredictionEngine.prepare(options.predictionMode);
+          const newSentence = /[.!?…][»”")]*\s*$/u.test(before);
+          const context = newSentence ? before.replace(/[.!?…][»”")]*\s*$/u, " ") : before;
+          const selected = neuralEngine.selectSentence(context, models, options.language);
+          if (selected) choices = neuralEngine.rankWords(selected.model, newSentence ? [] : selected.context, 3, true)
+            .map(({word}) => newSentence ? word.charAt(0).toUpperCase() + word.slice(1) : word);
+        }
+        if (revision !== inputRevision || dismissed || formatToolbar?.visible) return;
+        if (personal && modelOnly && typed) {
+          const form = personal.preferredWord(before,typed,options.language);
+          const ranked = personal.rank(typed,choices,options.language,true);
+          const partial = typed.toLowerCase();
+          // В знакомой фразе учитываем персональную форму. Общая частота
+          // слова не должна перебивать согласование в новом окружении.
+          const primary = before.trim() ? choices[0] : undefined;
+          const words = [form,primary,...ranked].filter(word => word && word.length >= typed.length + 2 &&
+            word.toLowerCase().startsWith(partial)).map(word => {
+              const tail = word.slice(typed.length);
+              return typed + (typed === typed.toUpperCase() ? tail.toUpperCase() : tail);
+            });
+          choices = [...new Set(words)].slice(0,3);
+        } else if (personal && !remainder) {
+          const ranked = personal.rank(before,choices,options.language);
+          const phrases = options.predictionMode === "phrases" || options.predictionMode === "gru";
+          choices = phrases ? ranked : ranked.filter(s => !s.includes(" "));
+        }
+        if (typed && !modelOnly) {
+          choices = choices.filter(s => s.includes(" ") && s.toLowerCase().startsWith(typed.toLowerCase()));
+          if (!choices.length) return;
+          const words = completion.suggest(typed, dictionaries);
+          const form = wordContext?.choose(before,typed,words,dictionaries.ru,options.language) ??
+            personal?.preferredWord(before,typed,options.language);
+          if (form) {
+            choices = choices.filter(s=>s.split(/\s+/u)[0].toLowerCase()===form.toLowerCase());
+            if (!choices.length) return;
+          }
+          choices = [...new Set([...choices, ...words])].slice(0, VISIBLE_ROWS);
+        }
+        if (!choices.length) return;
+        resetPreview();
+        prediction = { caret, options: choices, typed, separator, trailingSpace: afterInsertion?.trailingSpace };
         items = choices.map((text, index) => ({ id: `prediction-${revision}-${index}`, text }));
         helper.setItems(items);
-        helper.show(choices.length > 1 ? 360 : POPUP_WIDTH, helper.getItemsHeight(choices.length), false);
+        const width = choices.some(s => s.length > 36) ? 540 : choices.length > 1 ? 360 : POPUP_WIDTH;
+        helper.show(width, helper.getItemsHeight(choices.length), false);
+        previewItems();
+        if (transaction && pendingStep === transaction) {
+          if (transaction.queued > 0) {
+            transaction.queued--;
+            acceptingTab = true;
+            try { finishPrediction(0); } finally { acceptingTab = false; }
+          } else pendingStep = null;
+        }
       } catch (error) {
         console.warn("TilType AI: prediction unavailable", error);
       }
@@ -175,12 +307,43 @@
   /** @param {number} index Выбранный вариант для вставки. */
   function finishPrediction(index) {
     if (!prediction) return;
-    const { caret, options } = prediction;
-    const text = index >= 0 ? options[index] + " " : "";
-    clearInput();
+    const { caret, options, typed, separator = "" } = prediction;
+    const choice = options[index] ?? "";
+    const trailingSpace = prediction.trailingSpace ?? (!typed || addSpaceToSelection);
+    // Захватываем знак при слове и исходный разделитель, в том числе неразрывный пробел.
+    const step = acceptingTab && correctionSettings.read().tabByWord
+      ? /^([\s\S]*?[\p{L}\p{N}]\S*)(\s+)(?=\S)/u.exec(choice) : null;
+    const accepted = step ? step[1] : choice;
+    const remainder = step ? choice.slice(step[0].length) : undefined;
+    const space = step ? step[2] : trailingSpace ? " " : "";
+    const text = index >= 0 ? separator + accepted.slice(typed.length) + space : "";
+    const queued = pendingStep?.queued ?? 0;
+    const transaction = remainder ? { queued } : null;
+    if (transaction) {
+      // Пока список виден, редактор направляет следующий Tab плагину.
+      pendingStep = transaction;
+      prefix = "";
+      caretPrefix = "";
+      inputRevision += 1;
+      prediction = null;
+      resetPreview();
+    } else clearInput();
     const revision = typingRevision;
-    sdk.scope = { ...sdk.scope, tiltypePrediction: { caret, text } };
+    sdk.scope = { ...sdk.scope, tiltypePrediction: { caret: { paragraphId: caret.paragraphId, position: caret.position, before: caret.before, paragraphTail: caret.paragraphTail }, text } };
     plugin.callCommand(applyPredictionAtCaret, false, true, (applied) => {
+      if (text && applied === true) {
+        const before = typed ? caret.before.slice(0,-typed.length) : caret.before;
+        const lang = correctionSettings.read().language;
+        if (typed && !accepted.includes(" ")) personal?.learnWord(typed,accepted,lang,before);
+        else personal?.learn(before,accepted,lang,true);
+      }
+      if (transaction) {
+        if (pendingStep !== transaction) return;
+        if (applied !== true || revision !== typingRevision || !remainder) { clearInput(); return; }
+        requestPrediction({paragraphId: caret.paragraphId, before: (caret.before + text).slice(-600),
+          remainder, trailingSpace});
+        return;
+      }
       if (text && applied === true && revision === typingRevision) {
         requestPrediction({ paragraphId: caret.paragraphId, before: (caret.before + text).slice(-600) });
       }
@@ -188,18 +351,36 @@
   }
 
   function renderSuggestions() {
+    wordBefore = undefined;
     if (dismissed || formatToolbar?.visible) return;
-    const words = completion.suggest(prefix, dictionaries);
+    if (modelOnly) { hideSuggestions(); return; }
+    const raw = completion.suggest(prefix, dictionaries);
+    const words = personal && prefix ? personal.rank(prefix,raw,correctionSettings.read().language,true) : raw;
     if (words.length === 0) {
       hideSuggestions();
+      previewItems();
       return;
     }
 
+    resetPreview();
     items = words.map((text, index) => ({ id: `${inputRevision}-${index}`, text }));
     helper.setItems(items);
     // Клавиатура остаётся у редактора, чтобы список не мешал набору текста.
     const height = helper.getItemsHeight(Math.min(items.length, VISIBLE_ROWS));
     helper.show(POPUP_WIDTH, height, false);
+    previewItems();
+  }
+
+  /** Заказывает прогноз для текущего префикса после короткой паузы ввода. */
+  function schedulePrefixPrediction() {
+    if (phraseTimer !== undefined) clearTimeout(phraseTimer);
+    const settings = correctionSettings.read();
+    if (!supportsCorrection || prefix.length < 2 || !settings.nextWord ||
+        (!modelOnly && settings.predictionMode !== "phrases" && settings.predictionMode !== "gru")) return;
+    const revision = inputRevision;
+    phraseTimer = setTimeout(() => {
+      if (revision === inputRevision && !dismissed) requestPrediction(undefined, prefix);
+    }, 100);
   }
 
   /** @param {string} word */
@@ -224,6 +405,7 @@
   }
 
   function handleEscape() {
+    inputRevision += 1;
     if (prediction) hideSuggestions();
     if (lastCorrection) {
       undoCompletedWord(plugin, lastCorrection);
@@ -245,15 +427,17 @@
   /** @param {CorrectionSettings} options */
   function applyCorrectionSettings(options) {
     documentTopic = undefined;
+    personal?.configure(options.personalLearning ?? "document");
     formatToolbar?.configure(options.formatToolbar);
     clearInput();
-    if (options.nextWord) void tiltypePredictionEngine.prepare(options.predictionMode);
+    if (options.nextWord) void tiltypePredictionEngine.prepare(options.predictionMode).catch(error => console.error('TilType: model load failed',error));
     if (!options.layout) layoutContext = null;
     if (options.spelling || options.layout || options.proofing) startSpellcheck();
   }
 
   /** @param {EditorInput} [data] */
   function handleInput(data) {
+    pendingStep = null;
     formatToolbar?.dismiss();
     typingRevision += 1;
     lastCorrection = null;
@@ -267,6 +451,7 @@
     deletionRequested = false;
     const completed = /(?:^|[\s(«“])([\p{L}]+) $/u.exec(text)?.[1];
     if (supportsCorrection && completed && completed === prefix && completed !== skipCorrection) correctWord(completed);
+    observation = completed && completed === prefix ? {word:completed,consumed:false} : undefined;
     predictAfterClear = supportsCorrection && text.endsWith(" ") && correctionSettings.read().nextWord;
     if (data.text) queueProofing?.();
 
@@ -278,6 +463,9 @@
     }
     prefix = nextPrefix;
     renderSuggestions();
+    if (phraseTimer !== undefined) clearTimeout(phraseTimer);
+    if (predictAfterClear) requestPrediction(undefined, "", observation);
+    else schedulePrefixPrediction();
   }
 
   plugin.init = () => {
@@ -289,6 +477,13 @@
     const nativeKeyboard = plugin.event_onKeyDown;
     // SDK пересылает клавиши списка только подписавшимся плагинам.
     plugin.attachEditorEvent("onKeyDown", (key) => {
+      if (pendingStep) {
+        if (key.keyCode === TAB_KEY && !key.altKey && !key.ctrlKey && !key.metaKey && !key.shiftKey) {
+          pendingStep.queued++;
+          return;
+        }
+        clearInput();
+      }
       if (formatToolbar?.visible) {
         formatToolbar.dismiss();
         return;
@@ -308,10 +503,12 @@
       const unmodified = !key.altKey && !key.ctrlKey && !key.metaKey && !key.shiftKey;
       if (key.keyCode === TAB_KEY) {
         if (!unmodified) return;
+        acceptingTab = true;
         addSpaceToSelection = correctionSettings.read().spaceAfterTab;
         try {
           plugin.inputHelper_onSelectItem?.(helper.getSelectedItem());
         } finally {
+          acceptingTab = false;
           addSpaceToSelection = false;
         }
         return;
@@ -326,11 +523,15 @@
         } else clearInput();
         return;
       }
+      if (inline && [35,36,37,39,33,34].includes(key.keyCode)) { clearInput(); return; }
       nativeKeyboard?.call(plugin, key);
+      if (key.keyCode === 38 || key.keyCode === 40) updatePreview();
     });
     supportsCorrection = plugin.info.editorType === "word";
+    if (supportsCorrection) void wordContext?.load();
     supportsCaretRead = supportsCorrection || plugin.info.editorType === "slide";
     if (supportsCorrection) {
+      if (typeof createInlinePreview === "function") inline = createInlinePreview(clearInput);
       formatToolbar = installFormatToolbar(plugin, sdk, clearInput);
       queueProofing = installProofing(plugin);
       closeSettings = addSettingsButton(plugin, sdk.PluginWindow, applyCorrectionSettings);
@@ -339,6 +540,7 @@
     plugin.attachEditorEvent("onInputHelperClear", handleEditorClear);
     plugin.attachEditorEvent("onInputHelperInput", handleInput);
 
+    if (modelOnly) return;
     for (const language of dictionaryLanguages) {
       loadDictionary(language).then((dictionary) => {
         dictionaries[language] = dictionary;
@@ -362,8 +564,15 @@
 
     // SDK заменяет только переданный фрагмент в буфере ввода, сохраняя текст перед ним.
     const text = addSpaceToSelection ? items[index].text + " " : items[index].text;
-    plugin.executeMethod("InputText", [text, prefix]);
+    const replaced = prefix;
+    const selectedContext = wordBefore;
+    const continueTyping = supportsCorrection && acceptingTab;
     clearInput();
+    const revision = typingRevision;
+    plugin.executeMethod("InputText", [text, replaced], () => {
+      if (supportsCorrection) personal?.learnWord(replaced,text.trimEnd(),correctionSettings.read().language,selectedContext);
+      if (continueTyping && revision === typingRevision) requestPrediction({before:text});
+    });
   };
 
   plugin.button = (_id, windowId) => {
@@ -371,6 +580,7 @@
       closeSettings?.();
       return;
     }
+    inline?.close();
     formatToolbar?.close();
     if (helper) clearInput();
     plugin.executeCommand("close", "");

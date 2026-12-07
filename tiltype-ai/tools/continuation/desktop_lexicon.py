@@ -1,0 +1,51 @@
+"""Собирает словарь настольного движка из частотных списков и таблиц TilType.
+
+Оставляет только буквенные словоформы и компактные контекстные записи.
+Выход загружается рабочим потоком при инициализации подсказок.
+"""
+
+import json
+import re
+from pathlib import Path
+
+ALPHABETS = {"ru": "а-яё", "kk": "а-яёәғқңөұүһі", "en": "a-z"}
+MAX_FORMS = 150_000
+
+
+def build_lexicon(directory: Path, language: str) -> str:
+    """Возвращает JSON для языка из ресурсов plugin/dictionaries."""
+    word = re.compile(f"[{ALPHABETS[language]}]+").fullmatch
+    forms = list(dict.fromkeys(
+        value for value in (directory / f"{language}.txt").read_text("utf-8").splitlines()
+        if word(value)
+    ))[:MAX_FORMS]
+    source = json.loads((directory / f"predict-{language}.json").read_text("utf-8"))
+    phrases = {
+        context: value.lower()
+        for context, value in source.items()
+        if 2 <= len(context.split()) <= 3
+        and all(word(term) for term in context.split())
+        and word(value.lower())
+        and len(value) >= 4
+    }
+    counts_path = directory / f"{language}-word-context.json"
+    pairs = {}
+    if language != "en":
+        for key, counts in json.loads(counts_path.read_text("utf-8")).items():
+            left, _, prefix = key.partition("/")
+            if not word(left) or len(prefix) != 3:
+                continue
+            options = [
+                [value, count] for value, count in sorted(counts.items(), key=lambda item: -item[1])
+                if count >= 3 and word(value) and value.startswith(prefix)
+            ][:8]
+            if options:
+                pairs[key] = options
+    usage = json.loads((directory / f"{language}-prefix-frequencies.json").read_text("utf-8"))
+    if language == "ru":
+        usage["grammar"] = json.loads((directory / "ru-grammar.json").read_text("utf-8"))
+    return json.dumps(
+        {"words": "\n".join(forms), "phrases": phrases, "pairs": pairs, **usage},
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )

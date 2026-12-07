@@ -18,9 +18,11 @@ const tiltypePredictionEngine = (() => {
     });
   }
   async function load(){
-    const [source,wasm,weights,tokenizer,config]=await Promise.all([
+    const lexicons = Promise.all(["ru","kk","en"].map(async lang =>
+      [lang, await read("models/lexicon-" + lang + ".json","json")])).then(Object.fromEntries);
+    const [source,wasm,weights,tokenizer,config,lexicon]=await Promise.all([
       read("runtime/worker.js","text"),read("runtime/decoder.wasm","arraybuffer"),
-      read("models/writer.fp16","arraybuffer"),read("models/tokenizer.json","json"),read("models/config.json","json")]);
+      read("models/writer.fp16","arraybuffer"),read("models/tokenizer.json","json"),read("models/config.json","json"),lexicons]);
     compact=config.documentCompletion===true;
     const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));
     worker=new Worker(url);
@@ -32,7 +34,7 @@ const tiltypePredictionEngine = (() => {
       for(const item of pending.values()) item.reject(Error(e.message));
       pending.clear(); ready=undefined;worker.terminate();
     };
-    try {await request({wasm,weights,tokenizer,threshold:config.threshold,reserveContext:config.reserveContext},[wasm,weights]);}
+    try {await request({wasm,weights,tokenizer,lexicon,threshold:config.threshold,reserveContext:config.reserveContext},[wasm,weights]);}
     finally {URL.revokeObjectURL(url);}
   }
   function prepare(){return ready??=(load().catch(error=>{ready=undefined;throw error;}));}

@@ -47,7 +47,7 @@ const correctionSettings = (() => {
       console.warn("Autocomplete: unable to read preferences", error);
     }
     if (typeof document !== "undefined" && document.documentElement?.dataset?.writer === "shared") {
-      return { ...current, spelling: false, layout: false, proofing: false, predictionMode: "phrases", personalLearning: "off" };
+      return { ...current, spelling: false, layout: false, proofing: false, predictionMode: "phrases" };
     }
     return current;
   }

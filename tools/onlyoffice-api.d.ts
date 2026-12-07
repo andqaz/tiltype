@@ -9,6 +9,9 @@ declare const Asc: {
     autocompleteReplacement: { original: string; replacement: string };
     tiltypePrediction: { caret: PredictionCaret; text: string };
     tiltypeReadDocumentHistory?: boolean;
+    tiltypeFullHistory?: boolean;
+    tiltypePredictionPrefix?: string;
+    tiltypeAcceptedSuffix?: string;
     tiltypeDocumentTopicParagraph?: string;
     tiltypeCompletionPrefix?: string;
     autocompleteProofingEdit: { snapshot: ProofingParagraph } &
