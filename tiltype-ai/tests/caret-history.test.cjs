@@ -35,3 +35,18 @@ test("Диапазон истории заканчивается курсоро�
   assert.equal(read().history, undefined);
   assert.equal(requested, undefined);
 });
+
+test("Настольная сборка читает только предыдущие абзацы при смещении диапазона", () => {
+  const previous = {GetClassType:()=>"paragraph", GetText:()=>"Первый музей-театр.\r\n"};
+  const scope = {tiltypeReadDocumentHistory:true, tiltypePredictionPrefix:"муз", tiltypeFullHistory:true};
+  const read = runInNewContext(readFileSync(resolve(__dirname,"../../desktop/scripts/writer-caret.js"),"utf8") +
+    "\nreadPredictionCaret", {Asc:{scope}, Api:{GetDocument:()=>({
+      GetRangeBySelect:()=>({GetStartPos:()=>100,GetEndPos:()=>100}),
+      GetCurrentSentence:part=>part==="before" ? "Открыли муз" : "",
+      GetCurrentParagraph:()=>({GetInternalId:()=>"current",GetPrevious:()=>previous}),
+      GetRange:()=>({GetText:()=>"Не совпадает с текстом у курсора."}),
+    })}});
+  assert.equal(read().priorText,"Первый музей-театр.\n");
+  scope.tiltypeReadDocumentHistory=false;
+  assert.equal(read().priorText,undefined);
+});

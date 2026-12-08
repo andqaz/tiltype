@@ -71,3 +71,29 @@ test("После одного слова нужен явный перевес к
     assert.deepEqual(Array.from(context(word+" ",word+" ",lang)), []);
   }
 });
+
+test("Подтверждённый термин из истории сохраняет дефис или апостроф", () => {
+  const engine = loadLexicon();
+  for (const [lang, before, prefix, expected] of [
+    ["ru", "Мы открыли ", "муз", "музей-театр"],
+    ["kk", "Жобаға жауапты ", "топ", "топ-басшысы"],
+    ["en", "They ordered a ", "fol", "follow-up"],
+    ["en", "This is the ", "art", "artist’s"],
+  ]) {
+    const history = before + expected + ".";
+    assert.equal(engine.lexicalCompletion(before, before, lang, prefix, history)[0], expected);
+  }
+});
+
+test("После английского слова кириллический префикс оценивается кириллической моделью", () => {
+  const calls = [];
+  const complete = runInNewContext(runtime("document-completion") + "\n" + runtime("russian-agreement") +
+    "\n" + runtime("lexical-completion") + `
+    function language(text) { return /[a-z]/iu.test(text) ? 2 : 0; }
+    function candidate(text, active) { calls.push(active); return ["мостик"]; }
+    configureLexicalCompletion({ru:{words:"мостик", phrases:{}, pairs:{}}});
+    lexicalCompletion;`, {calls});
+  const result = complete("Project ", "Project ", "auto", "мост");
+  assert.deepEqual(calls, ["ru"]);
+  assert.equal(result[0], "мостик");
+});

@@ -1,3 +1,9 @@
+/** Соседний элемент документа при чтении истории через Office API. */
+interface PredictionHistoryElement {
+  GetClassType?(): string;
+  GetText(options: { Numbering: boolean; Math: boolean }): string;
+  GetPrevious?(): PredictionHistoryElement | null;
+}
 /**
  * Минимальные типы глобальных объектов команды автокоррекции.
  * ONLYOFFICE предоставляет Api и Asc.scope в изолированном контексте Office API.
@@ -48,6 +54,7 @@ declare const Api: {
       GetText(options: { ParaSeparator: string; TableRowSeparator: string; NewLineSeparator: string }): string;
     } | null;
     GetCurrentParagraph(): {
+      GetPrevious?(): PredictionHistoryElement | null;
       GetText(options: { Numbering: boolean; Math: boolean }): string;
       GetInternalId(): string;
       GetRange(start?: number, end?: number): DocumentProofingRange | null;

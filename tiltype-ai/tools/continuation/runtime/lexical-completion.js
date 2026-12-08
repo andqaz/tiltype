@@ -76,7 +76,8 @@ function writerWordCandidates(before, partial, langs, active, prior, agreement =
       pool.set(word, Math.max(adjusted, pool.get(word) ?? -Infinity));
     }
   }
-  if (prior && usable(prior) && langs.some(lang => writerAlphabets[lang].test(prior))) {
+  // История может содержать составной термин, которого нет в плоском словаре.
+  if (prior && usable(prior) && langs.some(lang => prior.split(/[-’']/u).every(part => writerAlphabets[lang].test(part)))) {
     pool.set(prior, Math.max(0, pool.get(prior) ?? 0) + 7);
   }
   return [...pool].map(([word, score]) => ({word, score}))
@@ -131,15 +132,17 @@ function lexicalCompletion(text, before, preferred, typed, history = "") {
     && writerAlphabets[lang].test(partial));
   if (!langs.length) return [];
   const recent = before.match(/(?:\p{L}+[ \t]+){1,3}$/u)?.[0] ?? "";
-  const active = langs.length === 1 ? langs[0] : /[әғқңөұүһі]/iu.test(recent) ? "kk" :
-    (recent.trim() && writerLanguages[language(recent)]) || writerLanguages[language(before + typed)] || langs[0];
+  // Язык соседнего слова применим только при совместимом алфавите.
+  const contextLang = langs.length > 1 && recent.trim() && (/[әғқңөұүһі]/iu.test(recent) ? "kk" : writerLanguages[language(recent)]);
+  const detected = langs.length > 1 && !langs.includes(contextLang) ? writerLanguages[language(typed)] : undefined;
+  const active = langs.includes(contextLang) ? contextLang : langs.includes(detected) ? detected : langs[0];
   const evidence = history ? history.slice(-writerContextLimit) + "\n" + before : text;
   const repeat = {confirmed:false};
-  const previous = priorCompletion(evidence, before, typed, 3, repeat).match(/^\p{L}+/u)?.[0];
+  const previous = priorCompletion(evidence, before, typed, 3, repeat).match(/^\p{L}+(?:[-’']\p{L}+)*/u)?.[0];
   const priorKey = previous?.toLowerCase();
   const forms = active === "ru" ? writerLexicons.ru?.grammar : undefined;
   const agreement = russianAgreement(before, forms);
-  const dictionaries = recent.trim() && langs.includes(active) ? [active] : langs;
+  const dictionaries = langs.includes(contextLang) ? [active] : langs;
   const candidates = writerWordCandidates(before, partial, dictionaries, active, priorKey, agreement);
   if (!before.trim() && candidates.length >= 3 && !previous) {
     return candidates.slice(0,3).map(({word}) => {
@@ -165,7 +168,7 @@ function lexicalCompletion(text, before, preferred, typed, history = "") {
   const prior = candidates.some(row => row.word === priorKey) ? priorKey : undefined;
   // При наличии словарных форм первая строка учитывает частоту и контекст.
   // Декодер расширяет список только словами из словаря или истории документа.
-  const attested = hints.filter(word => word === prior || langs.some(lang => {
+  const attested = hints.filter(word => word === prior || dictionaries.some(lang => {
     const entries = writerLexicons[lang]?.entries;
     return entries && entries[writerLowerBound(entries, word)]?.word === word;
   }));

@@ -218,6 +218,28 @@ function readPredictionCaret() {
   } catch (error) {
     console.warn("TilType AI: document history unavailable", error);
   }
+  // В редакторе со сложным форматированием абсолютный диапазон иногда
+  // заканчивается раньше курсора. Соседние абзацы гарантированно слева;
+  // текст текущего абзаца в резервную историю не включаем.
+  if (caret.history === undefined && Asc.scope?.tiltypeFullHistory) {
+    const lines = [];
+    let length = 0;
+    try {
+      let previous = paragraph.GetPrevious?.();
+      while (previous?.GetClassType?.() === "paragraph" && length < historyLimit && lines.length < 32) {
+        const line = previous.GetText({Numbering:false, Math:false}).replace(/[\r\n]+$/u, "").slice(-historyLimit);
+        lines.push(line);
+        length += line.length + 1;
+        previous = previous.GetPrevious?.();
+      }
+      if (lines.length) {
+        caret.history = (lines.reverse().join("\n") + "\n").slice(-historyLimit);
+        caret.priorText = caret.history;
+      }
+    } catch (error) {
+      console.warn("TilType AI: preceding paragraphs unavailable", error);
+    }
+  }
   return caret;
 }
 
