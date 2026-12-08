@@ -143,3 +143,14 @@ test("Подтверждённое окончание казахской реп�
   assert.deepEqual(Array.from(rank("Үйге келдің ",choices,{"~дің":"90 бе 86"},1.25)),["бе?", "деп"]);
   assert.deepEqual(Array.from(rank("Үйге келдің ",choices,{"~дің":"90 бе 86"},0)),choices);
 });
+
+test("Длительное настоящее в казахском учитывает лицо и сохраняет вопросительную частицу", () => {
+  const agree = runInNewContext(runtime("kazakh-agreement") + "\nagreeKazakhProgressive");
+  assert.deepEqual(Array.from(agree("Сіз жаттығып ", ["жүр ме?", "жүрсіз", "жатыр"])),
+    ["жүрсіз бе?", "жатырсыз"]);
+  assert.deepEqual(Array.from(agree("Сендер күліп ", ["отырсың ба?"])), ["отырсыңдар ма?"]);
+  for (const text of ["Біз келгенде ол қарап ", "Үйде шай ішіп ", "Сіз келіп, бала күліп "]) {
+    assert.deepEqual(Array.from(agree(text, ["отыр"])), ["отыр"]);
+  }
+  assert.deepEqual(Array.from(agree("Мен қарап ", ["отырдым", "жүрген"])), ["отырдым", "жүрген"]);
+});

@@ -36,6 +36,7 @@ function contextualNextWords(text, before, preferred) {
   // могут отсутствовать даже у устойчивых оборотов.
   const original = !decisive || first === leader[0] || first && first.length < 4 ? generated : [leader[0], ...generated].slice(0,3);
   const general = blendNextWords(before, original, index);
-  return active === "kk" && conversationStrength > 0
+  const ranked = active === "kk" && conversationStrength > 0
     ? rankConversationChoices(before, general, writerLexicons.kk.dialogue.transitions, conversationStrength) : general;
+  return active === "kk" ? agreeKazakhProgressive(before, ranked) : ranked;
 }

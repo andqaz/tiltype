@@ -174,6 +174,7 @@ def build(model, zig, output, threshold=None, reserve_context=False):
                         "corpus-next-word.js",
                         "next-word-context.js",
                         "conversation-choices.js",
+                        "kazakh-agreement.js",
                         "conversation-adapter.js",
                         "worker.js",
                     )
