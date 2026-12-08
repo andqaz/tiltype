@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.5
+
+- Refine punctuation suggestions and distinguish repeated context-menu entries by position and nearby text.
+- List English, Russian and Kazakh in the plugin language metadata and document the paragraph checking limit.
+
 ## 1.9.4
 
 - Enable learning from typed words and accepted suggestions in the desktop package, with optional local profile storage.

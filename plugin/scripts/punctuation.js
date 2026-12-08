@@ -34,13 +34,17 @@ function findPunctuationFixes(text) {
     add(needsSpaceAfter ? "spacing" : "before", match.index, match[0], match[2] + (needsSpaceAfter ? " " : ""));
   }
   for (const match of text.matchAll(/(?<=\p{L})([,;:!?])(?=\p{L})/gu)) {
+    // Латинские слова вокруг этих знаков могут быть ключом и значением
+    // или единым идентификатором. По одному знаку границу фразы не определить.
+    if (":!?".includes(match[0]) && /[a-z]/i.test(text[match.index - 1]) &&
+        /[a-z]/i.test(text[match.index + 1])) continue;
     add("after", match.index, match[0], match[0] + " ");
   }
   for (const match of text.matchAll(/(?<=\p{L})([,;])\1+(?=\s|$)/gu)) {
     add("repeated", match.index, match[0], match[1]);
   }
   for (const match of text.matchAll(/(?<!\p{L})([а-яё]+)( +)(?=потому +что(?!\p{L}))/giu)) {
-    if (["не", "ни", "лишь", "только", "именно", "просто", "особенно", "как", "отчасти", "исключительно", "даже"].includes(match[1].toLowerCase())) continue;
+    if (["и", "а", "но", "или", "либо", "не", "ни", "лишь", "только", "именно", "просто", "особенно", "как", "отчасти", "исключительно", "даже"].includes(match[1].toLowerCase())) continue;
     add("because", match.index + match[1].length, match[2], ", ");
   }
 

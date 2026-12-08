@@ -92,12 +92,17 @@ function installProofing(plugin) {
             .slice(0, maxMenuItems);
         }
         if (menuFixes.length) {
+          const characters = Array.from(result.text);
+          const titles = menuFixes.map(fix => fix.rule === "because"
+            ? labels.because : `${labels[fix.rule]} «${fix.original.trim()[0]}»`);
           items.push({
             id: "autocomplete-punctuation",
             text: labels.menu,
             items: menuFixes.map((fix, index) => ({
               id: `autocomplete-punctuation-${index}`,
-              text: fix.rule === "because" ? labels.because : `${labels[fix.rule]} «${fix.original.trim()[0]}»`,
+              text: titles.indexOf(titles[index]) === titles.lastIndexOf(titles[index])
+                ? titles[index]
+                : `${titles[index]} (${fix.start + 1}) · «${characters.slice(Math.max(0, fix.start - 18), fix.end + 20).join("").trim()}»`,
             })),
           });
         }

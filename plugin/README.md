@@ -9,3 +9,5 @@ Complete words and phrases offline in Kazakh, Russian and English. In Document E
 Select text to open the floating toolbar. Change the font, size, text color or highlight, apply lists and alignment, or copy formatting to another passage. Turn the toolbar on or off in **TilType AI settings**.
 
 Enable **TilType AI** under **Plugins → Background plugins**. In settings, choose dictionary prediction, neural word or phrase prediction, or the experimental GRU mode. You can also enable typo correction and keyboard layout correction.
+
+The context menu skips punctuation checks for paragraphs longer than 8,000 characters. This limit applies only to paragraph checking.

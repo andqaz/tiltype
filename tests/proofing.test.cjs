@@ -84,3 +84,39 @@ test("Office API сопоставляет видимый текст через �
   assert.equal(apply(), true);
   assert.equal(paragraph.GetText(), "Руддщ ");
 });
+
+test("Сохраняет союзы и неоднозначные латинские сочетания, исправляет обычную прозу", () => {
+  for (const word of ["И", "а", "но", "или", "либо"]) {
+    assert.equal(find(`Это важно ${word} потому что нужно.`).length, 0);
+  }
+  assert.equal(find("key:value a:b Hello!World abc:xyz").length, 0);
+  assert.deepEqual(Array.from(find("Пример:текст. Сәлем!Қалайсың? Hi,there. Я ушёл потому что устал."), f => f.rule),
+    ["after", "after", "after", "because"]);
+});
+
+test("Меню различает одинаковые фрагменты по позиции и передаёт выбранную правку", () => {
+  const handlers = {};
+  let items, edit;
+  const text = "😀 Я ушёл потому что устал. ".repeat(5);
+  const snapshot = {id:"p", text, caret:0};
+  const sandbox = {
+    window:{Asc:{scope:{}}}, getSettingsLanguage:()=>"ru",
+    correctionSettings:{read:()=>({punctuation:true,proofing:false})},
+    findPunctuationFixes:find, readProofingParagraph:()=>{}, applyProofingEdit:()=>{},
+  };
+  const install = vm.runInNewContext(readFileSync(resolve(__dirname,"../desktop/scripts/proofing-controller.js"),"utf8")+
+    "\ninstallProofing",sandbox);
+  install({info:{lang:"ru"}, guid:"test", attachEditorEvent:(name, callback)=>{handlers[name]=callback;},
+    executeMethod:(_,args)=>{items=args[0].items;},
+    callCommand:(command,_close,_recalc,callback)=>{
+      if (command === sandbox.readProofingParagraph) callback(snapshot);
+      else edit = sandbox.window.Asc.scope.autocompleteProofingEdit;
+    }});
+  handlers.onContextMenuShow({type:"Target"});
+  const entries = items[0].items;
+  assert.equal(entries.length, 5);
+  assert.equal(new Set(entries.map(item=>item.text)).size, 5);
+  assert.match(entries[2].text,/ушёл потому что/u);
+  handlers.onContextMenuClick(entries[2].id);
+  assert.equal(edit.fix.start,find(text)[2].start);
+});
