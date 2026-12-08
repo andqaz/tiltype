@@ -97,3 +97,34 @@ test("После английского слова кириллический п
   assert.deepEqual(calls, ["ru"]);
   assert.equal(result[0], "мостик");
 });
+
+test("Частоты учитывают длину контекста, границы фразы и полное число исходов", () => {
+  const blend = runInNewContext(runtime("corpus-next-word") + "\nblendNextWords");
+  const index = {
+    "на": "100 столе 40",
+    "билет на": "100 поезд 32",
+    "купили билет на": "25 самолёт 20",
+  };
+  assert.equal(blend("Купили билет на ", ["завтра"], index)[0], "самолёт");
+  assert.equal(blend("Купили. Билет на ", ["завтра"], index)[0], "поезд");
+  assert.equal(blend("Купили билет на ", ["завтра"], {"купили билет на":"500 самолёт 4"})[0], "завтра");
+});
+
+test("Варианты с общим первым словом сохраняют фразу и занимают одну строку", () => {
+  const blend = runInNewContext(runtime("corpus-next-word") + "\nblendNextWords");
+  assert.deepEqual(Array.from(blend("Сұраққа жауап ", ["берді бүгін", "берді.", "береді"],
+    {"сұраққа жауап":"40 берді 25 беріп 8"})), ["берді бүгін", "беріп", "береді"]);
+  assert.deepEqual(Array.from(blend("On the way ", [], {"the way":"40 a 20"})), []);
+  assert.equal(blend("On the way ", [], {"the way":"40 a 20","way a":"20 few 18"})[0], "a few");
+});
+
+test("Короткая устойчивая пара подтверждается внутри текущей фразы", () => {
+  const engine = runInNewContext(runtime("corpus-next-word") + runtime("next-word-context") + `
+    const words = /\\p{L}+/gu;
+    const writerLanguages = ["ru","kk","en"];
+    const writerLexicons = {kk:{contexts:{},nextWords:{"сәлеметсіз":"4 бе 4"}}};
+    function suggest(text) { return text.trim() === "Сәлеметсіз" ? ["бе?"] : []; }
+    contextualNextWords;
+  `);
+  assert.deepEqual(Array.from(engine("English document. Сәлеметсіз ", "Сәлеметсіз ", "kk")), ["бе"]);
+});

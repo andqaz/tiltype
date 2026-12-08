@@ -20,12 +20,17 @@ function contextualNextWords(text, before, preferred) {
   const count = Number(leader?.[1] ?? 0);
   const short = terms.length === 1;
   const decisive = count >= (short ? 20 : 6) && count >= (short ? 4 : 3) * Number(runnerUp?.[1] ?? 1);
-  if (short) return decisive ? [leader[0]] : [];
+  if (short) {
+    if (decisive) return [leader[0]];
+    const index = writerLexicons[active]?.nextWords;
+    return index ? openingNextWord(index, key, pairs, () => suggest(before.trimStart().split(/[.!?…\n]/u).at(-1).trimStart(), active)[0]) : [];
+  }
   const generated = suggest(text, active ?? preferred);
-  if (!decisive) return generated;
+  const index = writerLexicons[active]?.nextWords;
+  if (!decisive) return blendNextWords(before, generated, index);
   const first = generated[0]?.toLowerCase().match(words)?.[0];
   // Корпусный словарь отфильтрован по длине: короткие предлоги
   // могут отсутствовать даже у устойчивых оборотов.
-  if (first === leader[0] || first && first.length < 4) return generated;
-  return [leader[0], ...generated].slice(0,3);
+  const original = first === leader[0] || first && first.length < 4 ? generated : [leader[0], ...generated].slice(0,3);
+  return blendNextWords(before, original, index);
 }

@@ -167,6 +167,7 @@ def build(model, zig, output, threshold=None, reserve_context=False):
                         "document-completion.js",
                         "russian-agreement.js",
                         "lexical-completion.js",
+                        "corpus-next-word.js",
                         "next-word-context.js",
                         "worker.js",
                     )

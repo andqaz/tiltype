@@ -42,6 +42,7 @@ def build_lexicon(directory: Path, language: str) -> str:
             if options:
                 pairs[key] = options
     usage = json.loads((directory / f"{language}-prefix-frequencies.json").read_text("utf-8"))
+    usage["nextWords"] = json.loads((directory / f"{language}-next-words.json").read_text("utf-8-sig"))
     if language == "ru":
         usage["grammar"] = json.loads((directory / "ru-grammar.json").read_text("utf-8"))
     return json.dumps(

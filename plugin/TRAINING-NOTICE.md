@@ -45,3 +45,15 @@ sources.
 - **Conversation and transcripts** — The sampled Taskmaster, Matreshka and
   KSC2 releases listed above. For these profiles the source documents retain
   their original turn order and are split by document before training.
+
+## Next-word frequency tables
+
+The desktop runtime combines its shared Transformer with continuation counts for
+one to three preceding words. Each language table uses the local training split
+of the 2023-11-01 Wikimedia data credited above and approximately two million
+additional words from existing training records. The Kazakh table uses KSC2
+utterances. English uses ordered dialogue turns and OpenAssistant. Russian
+uses ordered dialogue turns, OpenAssistant and Tatoeba sentences. Source
+attributions are listed above and in DICTIONARY-NOTICE.md. The tables retain
+counts and the most frequent next words. Development and test article splits
+are excluded when building these tables.
