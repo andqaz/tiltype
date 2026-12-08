@@ -13,7 +13,8 @@ function decoderExports(exports) {
       typeof step !== "function" || typeof detect !== "function") {
     throw Error("Invalid decoder exports");
   }
-  return {memory, weight_count, weight_address, snippet_address, logits_address, step, detect};
+  return {memory, weight_count, weight_address, snippet_address, logits_address, step, detect,
+    dialogue_count:exports.dialogue_count, dialogue_address:exports.dialogue_address, dialogue_scale:exports.dialogue_scale};
 }
 function guess(ids) {
   const tail=ids.slice(-8);
@@ -37,7 +38,8 @@ function language(text) {
 function forward(row) {
   let pos=0;
   while(pos < row.length-1 && row[pos]===cached[pos]) pos++;
-  for (;pos<row.length;pos++) engine.step(row[pos], pos, Number(pos===row.length-1));
+  const classify = row[0] === 4 && conversationStrength > 0 ? 2 : 1;
+  for (;pos<row.length;pos++) engine.step(row[pos], pos, pos === row.length-1 ? classify : 0);
   cached=row;
 }
 /** Генерирует фразу или останавливается после первого слова при наборе префикса. */
@@ -141,9 +143,12 @@ onmessage=async ({data})=>{
       reserveContext=data.reserveContext===true;
       useLexicon=Boolean(data.lexicon);
       if (useLexicon) configureLexicalCompletion(data.lexicon);
+      loadConversationAdapter(data.lexicon?.kk?.dialogue);
       postMessage({id:data.id,ready:true});
     }else {
       const typed=data.typed || "";
+      conversationStrength = typed || !conversationProfile ? 0 : conversationGain(data.before ?? data.text, conversationProfile);
+      if (conversationStrength > 0) engine.dialogue_scale(conversationStrength);
       if (typed && useLexicon) {
         const choices=lexicalCompletion(data.text,data.before ?? data.text,data.language,typed,data.history);
         postMessage({id:data.id,choices});

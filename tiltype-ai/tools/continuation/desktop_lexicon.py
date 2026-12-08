@@ -12,7 +12,7 @@ ALPHABETS = {"ru": "а-яё", "kk": "а-яёәғқңөұүһі", "en": "a-z"}
 MAX_FORMS = 150_000
 
 
-def build_lexicon(directory: Path, language: str) -> str:
+def build_lexicon(directory: Path, language: str, weight_hash: str = "") -> str:
     """Возвращает JSON для языка из ресурсов plugin/dictionaries."""
     word = re.compile(f"[{ALPHABETS[language]}]+").fullmatch
     forms = list(dict.fromkeys(
@@ -43,6 +43,10 @@ def build_lexicon(directory: Path, language: str) -> str:
                 pairs[key] = options
     usage = json.loads((directory / f"{language}-prefix-frequencies.json").read_text("utf-8"))
     usage["nextWords"] = json.loads((directory / f"{language}-next-words.json").read_text("utf-8-sig"))
+    if language == "kk" and weight_hash:
+        dialogue = json.loads((directory / "kk-dialogue-adapter.json").read_text("utf8"))
+        if dialogue["baseSha256"] == weight_hash:
+            usage["dialogue"] = dialogue
     if language == "ru":
         usage["grammar"] = json.loads((directory / "ru-grammar.json").read_text("utf-8"))
     return json.dumps(

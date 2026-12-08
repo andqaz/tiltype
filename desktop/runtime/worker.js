@@ -502,14 +502,96 @@ function contextualNextWords(text, before, preferred) {
     const index = writerLexicons[active]?.nextWords;
     return index ? openingNextWord(index, key, pairs, () => suggest(before.trimStart().split(/[.!?…\n]/u).at(-1).trimStart(), active)[0]) : [];
   }
-  const generated = suggest(text, active ?? preferred);
+  // Адаптер обучен на отдельных репликах. Для достаточно выразительной
+  // реплики оцениваем текст у курсора; совпадения с документом добавит compactChoices.
+  const localTurn = active === "kk" && conversationStrength >= .6 && terms.length >= 3;
+  const generated = suggest(localTurn ? before : text, active ?? preferred);
   const index = writerLexicons[active]?.nextWords;
-  if (!decisive) return blendNextWords(before, generated, index);
+
   const first = generated[0]?.toLowerCase().match(words)?.[0];
   // Корпусный словарь отфильтрован по длине: короткие предлоги
   // могут отсутствовать даже у устойчивых оборотов.
-  const original = first === leader[0] || first && first.length < 4 ? generated : [leader[0], ...generated].slice(0,3);
-  return blendNextWords(before, original, index);
+  const original = !decisive || first === leader[0] || first && first.length < 4 ? generated : [leader[0], ...generated].slice(0,3);
+  const general = blendNextWords(before, original, index);
+  return active === "kk" && conversationStrength > 0
+    ? rankConversationChoices(before, general, writerLexicons.kk.dialogue.transitions, conversationStrength) : general;
+}
+
+/**
+ * Сопоставляет продолжения казахской реплики с переходами из диалогов.
+ * Совпадение нескольких слов весит больше общей модели окончания глагола.
+ */
+
+/** Возвращает обновлённый список с сохранением фразы для уже известного первого слова. */
+function rankConversationChoices(before, choices, transitions, strength) {
+  if (!transitions || strength <= 0) return choices;
+  const tail = before.toLowerCase().match(/(?:[а-яёәіңғүұқөһ]+[ \t]+){1,3}$/u)?.[0];
+  if (!tail) return choices;
+  const terms = tail.trim().split(/\s+/u);
+  const near = terms.at(-1);
+  const keys = [];
+  for (let size = terms.length; size >= 1; size--) {
+    keys.push([terms.slice(-size).join(" "), [0, .70, 1.05, 1.25][size]]);
+  }
+  for (const size of [4, 3, 2]) {
+    if (near.length <= size + 1) continue;
+    const suffix = "~" + near.slice(-size);
+    if (terms.length >= 2) keys.push([terms.at(-2) + " " + suffix, .88]);
+    keys.push([suffix, .52]);
+  }
+  const head = text => text?.match(/^\p{L}+/u)?.[0].toLowerCase();
+  const heads = choices.map(head);
+  let best, bestScore = 0;
+  for (const [key, weight] of keys) {
+    const record = transitions[key];
+    if (typeof record !== "string") continue;
+    const [total, word, count, , second] = record.split(" ");
+    if (word.length < 2) continue;
+    const share = Number(count) / (Number(total) + 6);
+    const margin = (Number(count) - Number(second ?? 0)) / (Number(total) + 6);
+    const rank = heads.indexOf(word);
+    const score = Number(weight) * (.7 * share + .3 * margin) + (rank >= 0 ? .09 / (1 + rank) : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = rank >= 0 ? choices[rank] : word;
+    }
+  }
+  if (!best || bestScore < .18 || head(best) === heads[0]) return choices;
+  const rest = choices.filter(text => head(text) !== head(best));
+  const first = bestScore * Math.min(1, strength) >= .4;
+  rest.splice(first ? 0 : Math.min(1, rest.length), 0, best);
+  return rest.slice(0,3);
+}
+
+/**
+ * Загружает малый казахский адаптер в WASM и оценивает разговорный стиль.
+ * Для определения регистра нужны только слова текущей фразы перед пробелом.
+ */
+let conversationProfile, conversationStrength = 0;
+
+/** Проверяет размер матриц до копирования в зарезервированную память декодера. */
+function loadConversationAdapter(profile) {
+  conversationProfile = undefined;
+  if (!profile) return;
+  if (!engine.dialogue_count || profile.weights.length !== engine.dialogue_count() ||
+      !profile.weights.every(Number.isFinite)) throw Error("Invalid dialogue adapter");
+  new Float32Array(engine.memory.buffer, engine.dialogue_address(), profile.weights.length).set(profile.weights);
+  conversationProfile = {features:profile.features, gain:profile.gain};
+}
+
+/** Вычисляет ограниченный вес поправки; короткое приветствие сохраняет прежний прогноз. */
+function conversationGain(before, profile) {
+  if (!profile) return 0;
+  const clause = before.toLowerCase().split(/[.!?…\n]/u).at(-1);
+  const words = (clause.match(/\p{L}+/gu) ?? []).slice(-8);
+  if (words.length < 2) return 0;
+  const features = new Set(words);
+  for (const word of words) if (word.length >= 4) features.add("~" + word.slice(-3));
+  let score = 0;
+  for (const feature of features) {
+    if (Object.hasOwn(profile.features, feature)) score += profile.features[feature];
+  }
+  return profile.gain * Math.min(1, Math.max(0, (score / Math.sqrt(words.length) + .4) / 1.7));
 }
 
 /** Рабочий поток локального Transformer. Веса загружаются один раз на документ. */
@@ -527,7 +609,8 @@ function decoderExports(exports) {
       typeof step !== "function" || typeof detect !== "function") {
     throw Error("Invalid decoder exports");
   }
-  return {memory, weight_count, weight_address, snippet_address, logits_address, step, detect};
+  return {memory, weight_count, weight_address, snippet_address, logits_address, step, detect,
+    dialogue_count:exports.dialogue_count, dialogue_address:exports.dialogue_address, dialogue_scale:exports.dialogue_scale};
 }
 function guess(ids) {
   const tail=ids.slice(-8);
@@ -551,7 +634,8 @@ function language(text) {
 function forward(row) {
   let pos=0;
   while(pos < row.length-1 && row[pos]===cached[pos]) pos++;
-  for (;pos<row.length;pos++) engine.step(row[pos], pos, Number(pos===row.length-1));
+  const classify = row[0] === 4 && conversationStrength > 0 ? 2 : 1;
+  for (;pos<row.length;pos++) engine.step(row[pos], pos, pos === row.length-1 ? classify : 0);
   cached=row;
 }
 /** Генерирует фразу или останавливается после первого слова при наборе префикса. */
@@ -655,9 +739,12 @@ onmessage=async ({data})=>{
       reserveContext=data.reserveContext===true;
       useLexicon=Boolean(data.lexicon);
       if (useLexicon) configureLexicalCompletion(data.lexicon);
+      loadConversationAdapter(data.lexicon?.kk?.dialogue);
       postMessage({id:data.id,ready:true});
     }else {
       const typed=data.typed || "";
+      conversationStrength = typed || !conversationProfile ? 0 : conversationGain(data.before ?? data.text, conversationProfile);
+      if (conversationStrength > 0) engine.dialogue_scale(conversationStrength);
       if (typed && useLexicon) {
         const choices=lexicalCompletion(data.text,data.before ?? data.text,data.language,typed,data.history);
         postMessage({id:data.id,choices});

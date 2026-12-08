@@ -57,3 +57,15 @@ uses ordered dialogue turns, OpenAssistant and Tatoeba sentences. Source
 attributions are listed above and in DICTIONARY-NOTICE.md. The tables retain
 counts and the most frequent next words. Development and test article splits
 are excluded when building these tables.
+
+## Kazakh conversational adapter
+
+The local desktop candidate includes a rank-32 output adapter trained on
+9,027 lines from the training movies of the Kazakh portion of OPUS
+OpenSubtitles v2024, 4,089 Tatoeba sentences and 74 lines from the project's
+authored conversations. The dialogue transition table also uses deduplicated
+KSC2 utterances. The style profile contrasts dialogue with the Kazakh training
+split of the Wikimedia corpus described above. The shared Transformer weights
+are frozen. The adapter is linked to their SHA-256 digest.
+[OPUS OpenSubtitles v2024](https://opus.nlpl.eu/OpenSubtitles/v2024/)
+· [Kazakh source archive](https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2024/raw/kk.zip).

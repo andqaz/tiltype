@@ -5,6 +5,7 @@
 """
 
 import argparse
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -38,6 +39,9 @@ SCRIPTS = (
     "plugin",
 )
 EXPORTS = (
+    "dialogue_address",
+    "dialogue_count",
+    "dialogue_scale",
     "weight_address",
     "weight_count",
     "logits_address",
@@ -169,15 +173,19 @@ def build(model, zig, output, threshold=None, reserve_context=False):
                         "lexical-completion.js",
                         "corpus-next-word.js",
                         "next-word-context.js",
+                        "conversation-choices.js",
+                        "conversation-adapter.js",
                         "worker.js",
                     )
                 ),
             )
             z.write(RUNTIME / "client.js", "runtime/client.js")
             z.write(model / "tokenizer.json", "models/tokenizer.json")
-            z.writestr("models/writer.fp16", flat_weights(model / "weights.pt"))
+            weights = flat_weights(model / "weights.pt")
+            z.writestr("models/writer.fp16", weights)
+            weight_hash = hashlib.sha256(weights).hexdigest()
             for language in ALPHABETS:
-                z.writestr(f"models/lexicon-{language}.json", build_lexicon(PLUGIN / "dictionaries", language))
+                z.writestr(f"models/lexicon-{language}.json", build_lexicon(PLUGIN / "dictionaries", language, weight_hash))
             for notice in ("DICTIONARY-NOTICE.md", "TRAINING-NOTICE.md"):
                 z.write(PLUGIN / notice, notice)
             for license_name in ("LeipzigCorpora.license", "Tatoeba.license", "OpenAssistant.license",

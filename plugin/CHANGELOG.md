@@ -2,6 +2,8 @@
 
 ## 1.9.5
 
+- Adapt Kazakh word predictions to conversational turns with a small dialogue-trained output layer.
+
 - Rank next words using corpus evidence from up to three preceding words in Kazakh, Russian and English.
 - Refine punctuation suggestions and distinguish repeated context-menu entries by position and nearby text.
 - List English, Russian and Kazakh in the plugin language metadata and document the paragraph checking limit.

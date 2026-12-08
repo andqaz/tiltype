@@ -128,3 +128,18 @@ test("Короткая устойчивая пара подтверждаетс�
   `);
   assert.deepEqual(Array.from(engine("English document. Сәлеметсіз ", "Сәлеметсіз ", "kk")), ["бе"]);
 });
+
+test("Переключение регистра учитывает только текущую реплику и сохраняет границы предложений", () => {
+  const gain = runInNewContext(runtime("conversation-adapter") + "\nconversationGain");
+  const profile = {gain:1.25,features:{"жеттік":3,"үйге":2,"ауданы":-3,"облысының":-2}};
+  assert.equal(gain("Үйге жеттік. Облысының ауданы ", profile),0);
+  assert.equal(gain("Облысының ауданы. Үйге жеттік ", profile),1.25);
+  assert.equal(gain("Сәлем ", profile),0);
+});
+
+test("Подтверждённое окончание казахской реплики может повысить вариант с сохранением пунктуации", () => {
+  const rank = runInNewContext(runtime("conversation-choices") + "\nrankConversationChoices");
+  const choices = ["деп", "бе?"];
+  assert.deepEqual(Array.from(rank("Үйге келдің ",choices,{"~дің":"90 бе 86"},1.25)),["бе?", "деп"]);
+  assert.deepEqual(Array.from(rank("Үйге келдің ",choices,{"~дің":"90 бе 86"},0)),choices);
+});

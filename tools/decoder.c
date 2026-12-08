@@ -22,6 +22,13 @@ static struct {
     float detector[64][W], detector_bias[64], languages[3][64], language_bias[3];
 } weights;
 static float keys[L][T][W], values[L][T][W], logits[V], x[W], z[W], qkv[3*W], mix[W], tmp[W], hidden[F];
+/* Малый выходной адаптер не затрагивает общие веса и кэш внимания. */
+#define RANK 32
+static struct { float down[RANK][W], up[W][RANK]; } dialogue;
+static float dialogue_gain;
+unsigned dialogue_address(void) { return (unsigned)&dialogue; }
+unsigned dialogue_count(void) { return sizeof(dialogue)/sizeof(float); }
+void dialogue_scale(float gain) { dialogue_gain=gain; }
 static unsigned snippet[8];
 unsigned weight_address(void) { return (unsigned)&weights; }
 unsigned weight_count(void) { return sizeof(weights)/sizeof(float); }
@@ -94,5 +101,14 @@ void step(unsigned token,unsigned pos,int classify) {
         linear(&b->down[0][0],hidden,tmp,W,F);
         for(int i=0;i<W;i++)x[i]+=tmp[i]+b->db[i];
     }
-    if(classify){norm(x,weights.norm,weights.bias,z);linear(&weights.word[0][0],z,logits,V,W);}
+    if(classify){
+        norm(x,weights.norm,weights.bias,z);
+        if(classify==2){
+            linear(&dialogue.down[0][0],z,hidden,RANK,W);
+            for(int i=0;i<RANK;i++)hidden[i]=gelu(hidden[i]);
+            linear(&dialogue.up[0][0],hidden,tmp,W,RANK);
+            for(int i=0;i<W;i++)z[i]+=dialogue_gain*tmp[i];
+        }
+        linear(&weights.word[0][0],z,logits,V,W);
+    }
 }

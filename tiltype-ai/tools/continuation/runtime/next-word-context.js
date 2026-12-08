@@ -25,12 +25,17 @@ function contextualNextWords(text, before, preferred) {
     const index = writerLexicons[active]?.nextWords;
     return index ? openingNextWord(index, key, pairs, () => suggest(before.trimStart().split(/[.!?…\n]/u).at(-1).trimStart(), active)[0]) : [];
   }
-  const generated = suggest(text, active ?? preferred);
+  // Адаптер обучен на отдельных репликах. Для достаточно выразительной
+  // реплики оцениваем текст у курсора; совпадения с документом добавит compactChoices.
+  const localTurn = active === "kk" && conversationStrength >= .6 && terms.length >= 3;
+  const generated = suggest(localTurn ? before : text, active ?? preferred);
   const index = writerLexicons[active]?.nextWords;
-  if (!decisive) return blendNextWords(before, generated, index);
+
   const first = generated[0]?.toLowerCase().match(words)?.[0];
   // Корпусный словарь отфильтрован по длине: короткие предлоги
   // могут отсутствовать даже у устойчивых оборотов.
-  const original = first === leader[0] || first && first.length < 4 ? generated : [leader[0], ...generated].slice(0,3);
-  return blendNextWords(before, original, index);
+  const original = !decisive || first === leader[0] || first && first.length < 4 ? generated : [leader[0], ...generated].slice(0,3);
+  const general = blendNextWords(before, original, index);
+  return active === "kk" && conversationStrength > 0
+    ? rankConversationChoices(before, general, writerLexicons.kk.dialogue.transitions, conversationStrength) : general;
 }
