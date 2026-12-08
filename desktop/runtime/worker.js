@@ -109,6 +109,12 @@ function priorCompletion(history, before, typed, phraseDepth = 3, evidence = {co
   const query = tokens(before.split(/[.!?…\n]/u).pop()).slice(-5).map(m=>m[0].toLowerCase());
   const partial = typed.toLowerCase();
   const candidates = new Map();
+  // Подтверждаем пару в разных окружениях: два повтора одной и той же
+  // строки документа сами по себе не показывают, что сочетание устойчиво.
+  const anchor = query.at(-1);
+  const trackPair = !partial && anchor?.length >= 4 && /\p{L}[ \t]+$/u.test(before);
+  const pairContexts = new Set();
+  let pairWord = "", conflictingPair = false;
   let bestSpan = "", bestDepth = 1;
   for (const line of history.split(/[\r\n]+/u)) {
     const items = tokens(line);
@@ -120,6 +126,18 @@ function priorCompletion(history, before, typed, phraseDepth = 3, evidence = {co
         const previous=items[i-depth-1], next=items[i-depth];
         if (/[.!?…]/u.test(line.slice(previous.index+previous[0].length,next.index))) break;
         depth++;
+      }
+      if (trackPair && depth === 1 && !conflictingPair) {
+        const previous = items[i-1];
+        if (/^[ \t]+$/u.test(line.slice(previous.index + previous[0].length, item.index))) {
+          if (pairWord && word.toLowerCase() !== pairWord.toLowerCase()) conflictingPair = true;
+          else {
+            pairWord = word;
+            const left = items[i-2];
+            const sameClause = left && /^[ \t]+$/u.test(line.slice(left.index + left[0].length, previous.index));
+            pairContexts.add(sameClause ? left[0].toLowerCase() : "");
+          }
+        }
       }
       if (depth>=bestDepth && depth>=2) {
         // Последнее равноценное утверждение учитывает исправления в документе.
@@ -143,6 +161,10 @@ function priorCompletion(history, before, typed, phraseDepth = 3, evidence = {co
     if (bestDepth < phraseDepth) return tokens(bestSpan)[0][0];
     return bestDepth < 4 ? bestSpan.replace(/[.!?…]+$/u,"") : bestSpan;
   }
+  if (!conflictingPair && pairContexts.size >= 2 && /^\p{L}[\p{L}\p{M}’'-]+$/u.test(pairWord)) {
+    evidence.confirmed = true;
+    return pairWord;
+  }
   const ranked=[...candidates.values()].sort((a,b)=>b.depth-a.depth || b.count-a.count);
   const first=ranked[0];
   if (!first || first.word.length<partial.length+2) return "";
@@ -160,7 +182,11 @@ function priorCompletion(history, before, typed, phraseDepth = 3, evidence = {co
 /** Формирует список по фактически добавляемому суффиксу, сохраняя порядок. */
 function compactChoices(neural, history, before, typed) {
   const prior=priorCompletion(history,before,typed);
-  const choices=[prior,...neural];
+  // У авторской цитаты в истории могут быть намеренные повторы. Ограничиваем
+  // только зацикленный прогноз модели, прежде чем он попадёт во вставку Tab.
+  const generated = typed ? neural : neural.map(text => text.replace(
+    /(?<![\p{L}\p{M}’'-])(\p{L}+(?:[’'-]\p{L}+)*)[ \t]+\1[ \t]+\1(?![\p{L}\p{M}’'-]).*$/iu, "$1"));
+  const choices=[prior,...generated];
   return [...new Set(choices.filter(s=>s && s.toLowerCase().startsWith(typed.toLowerCase()) &&
     Array.from(s.slice(typed.length).trimEnd()).length>=2))].slice(0,3);
 }

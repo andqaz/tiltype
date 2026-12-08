@@ -39,3 +39,23 @@ test("Два совпавших слова подсказывают слово, 
   assert.equal(choose([],history,"отдел принял ","")[0],"окончательное");
   assert.equal(choose([],history,"Вчера отдел принял ","")[0],"окончательное решение по заявке");
 });
+
+test("Повторяющееся продолжение одного слова требует разных окружений и согласных примеров", () => {
+  const query = "They carry towels ";
+  const fallback = ["today"];
+  assert.equal(choose(fallback, "We keep towels upstairs. You store towels upstairs.", query, "")[0], "upstairs");
+  for (const history of [
+    "We keep towels upstairs. We keep towels upstairs.",
+    "We keep towels upstairs. You store towels downstairs.",
+    "We keep towels. Upstairs is warm. You store towels. Upstairs is quiet.",
+    "We keep towels, upstairs. You store towels, upstairs.",
+  ]) assert.deepEqual(choose(fallback, history, query, ""), fallback);
+  assert.deepEqual(choose(fallback, "We keep towels upstairs. You store towels upstairs.", "They carry towels, ", ""), fallback);
+});
+
+test("После пробела вставка останавливается перед зацикленным прогнозом на каждом языке", () => {
+  for (const word of ["сегодня", "бүгін", "online"]) {
+    assert.deepEqual(choose([word + " " + word + " " + word], "", "", ""), [word]);
+  }
+  assert.deepEqual(choose(["very very good"], "", "", ""), ["very very good"]);
+});
