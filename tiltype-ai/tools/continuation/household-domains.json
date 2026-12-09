@@ -1,0 +1,26 @@
+{
+  "ru": [
+    "кухня духовка посуда тарелка кастрюля сковорода ложка вилка чайник чашка стакан кружка раковина холодильник ужин обед завтрак готовить выпечка суп салат овощи мясо хлеб сыр молоко кофе сахар чай яблоко пирог мука картошка яйца масло печенье рецепт блюдо повар бутылка чайная",
+    "шкаф полка ящик комод тумба бельё рубашка куртка платье брюки обувь носки ботинки шкафчик полотенце занавеска кровать диван пальто стирка одежда карман постель стирать сушить стиральная уборка швабра тряпка пыль мусор метла",
+    "ремонт молоток инструмент гвоздь винт шуруп отвёртка отвертка дрель поломка замок ключ розетка провод лампочка лестница кран труба стена батарейка плоскогубцы клей клещи гайка дверца дверной дверь окно",
+    "автобус поезд метро троллейбус водитель ехать машина остановка билет станция такси вокзал поездка аэропорт самолёт пассажир расписание пересадка дорога трамвай электричка рейс",
+    "касса оплатить покупка купить покупать сдача магазин деньги кошелёк карта карточка скидка цена ценник продавец товар заказ посылка квитанция доставка",
+    "лекарство аптека больница врач поликлиника таблетка доктор температура градусник простуда кашель горло записаться болит зубной зубы прием"
+  ],
+  "kk": [
+    "асүй ыдыс табақ қасық шанышқы шәйнек кесе стақан қазан тоңазытқыш түскі кешкі тамақ сорпа салат көкөніс нан ірімшік сүт кофе қант шай алма бәліш картоп жұмыртқа май",
+    "шкаф сөре жәшік киім көйлек күрте шалбар етік шұлық аяқкиім орамал перде төсек диван қалта кірді қоқыс шүберек сабын жуу",
+    "жөндеу балға құрал шеге бұранда құлып кілт сым шам есік терезе қабырға кран құбыр",
+    "автобус пойыз метро жүргізуші көлік аялдама билет бекет такси вокзал әуежай ұшақ жолаушы кесте жол трамвай",
+    "касса төлеу сатып дүкен ақша әмиян карта жеңілдік баға сатушы тауар тапсырыс сәлемдеме жеткізу",
+    "дәрі дәріхана аурухана дәрігер емхана денсаулық температура жөтел тіс"
+  ],
+  "en": [
+    "kitchen oven dish plate saucepan frying spoon fork kettle cup glass mug sink fridge freezer refrigerator dinner lunch breakfast cooking bake soup salad vegetable meat bread cheese milk coffee sugar tea apple pie flour potato eggs butter biscuit cookie recipe bowl bottle dishwasher",
+    "wardrobe shelf drawer cabinet cupboard laundry shirt jacket dress trousers shoes socks boots towel curtain bed sofa coat pocket blanket wash dryer mop dust rubbish trash broom clothes",
+    "repair hammer tool nail screw screwdriver drill lock key socket wire lamp ladder tap pipe wall battery pliers glue door window faucet",
+    "bus train subway driver drive car stop ticket station taxi airport flight plane passenger timetable transit road tram ferry coach travel",
+    "cash payment purchase buy shop change store money wallet card discount price checkout cashier order parcel package receipt delivery",
+    "medicine pharmacy hospital doctor clinic tablet nurse fever thermometer cold cough dentist tooth appointment"
+  ]
+}

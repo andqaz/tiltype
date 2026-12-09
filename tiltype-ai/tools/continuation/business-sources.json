@@ -1,0 +1,100 @@
+[
+  {
+    "lang": "ru",
+    "url": "https://old.adilet.zan.kz/rus/docs/K990000409_",
+    "file": "ru-0.txt",
+    "sha256": "0e2ef6b23519bb06c0552db872466944c7274ebe1951c82948d82a9985b62498",
+    "chars": 587427
+  },
+  {
+    "lang": "ru",
+    "url": "https://old.adilet.zan.kz/rus/docs/V2300033339",
+    "file": "ru-1.txt",
+    "sha256": "a3b84b28cc0780d4a8d7d2ac6b1aacc3be8733eb26dd861560caa5c420b40e30",
+    "chars": 167941
+  },
+  {
+    "lang": "ru",
+    "url": "https://old.adilet.zan.kz/rus/docs/K1500000414",
+    "file": "ru-2.txt",
+    "sha256": "ffd0b99cdbb27f31862451ee3f7e4baf0b375cf5b2ef0efc8bd46d6d74f3e2cf",
+    "chars": 395632
+  },
+  {
+    "lang": "kk",
+    "url": "https://old.adilet.zan.kz/kaz/docs/K990000409_",
+    "file": "kk-0.txt",
+    "sha256": "8003d3120956985c9866d9cef7278298795c27d3783cab77a3b17cb9890ca66a",
+    "chars": 568081
+  },
+  {
+    "lang": "kk",
+    "url": "https://old.adilet.zan.kz/kaz/docs/V2300033339",
+    "file": "kk-1.txt",
+    "sha256": "62acabdd2f47534ac41f798f816540035d1f75a4842fca9f6a3b0b1e66dffdd3",
+    "chars": 161613
+  },
+  {
+    "lang": "kk",
+    "url": "https://old.adilet.zan.kz/kaz/docs/K1500000414",
+    "file": "kk-2.txt",
+    "sha256": "be31644986976be7821db094a8e4605442de1eeac819063bbffbc1d9b7963330",
+    "chars": 386501
+  },
+  {
+    "lang": "en",
+    "url": "https://www.acquisition.gov/far/part-4",
+    "file": "en-0.txt",
+    "sha256": "3fbcc477cf7d8b9545618ab3d863c016bf94a0e8ffac36b2175e7301f7cf6b94",
+    "chars": 150730
+  },
+  {
+    "lang": "en",
+    "url": "https://www.acquisition.gov/far/part-43",
+    "file": "en-1.txt",
+    "sha256": "6589048421845c37d4f363528f9d046f5b8bbf20c38b86f2d92ddfecdb1d9774",
+    "chars": 16319
+  },
+  {
+    "lang": "en",
+    "url": "https://www.acquisition.gov/far/part-32",
+    "file": "en-2.txt",
+    "sha256": "530be212a306d3228fd8224d7ba74fc78fcf496e49e94e3031a6bb705555344a",
+    "chars": 243991
+  },
+  {
+    "lang": "en",
+    "url": "https://www.acquisition.gov/far/part-46",
+    "file": "en-3.txt",
+    "sha256": "58b56d7165d6a10c84c34677fdecb5a96616a343a46fa4aea5fa15171f5ab8bf",
+    "chars": 65281
+  },
+  {
+    "lang": "ru",
+    "url": "https://old.adilet.zan.kz/rus/docs/V1900018889",
+    "file": "ru-addition-0.txt",
+    "sha256": "a6d1e8de9180c7e4ebeca67669fd3139547002753c535eaa6fe8f8259af6f14f",
+    "chars": 420549
+  },
+  {
+    "lang": "kk",
+    "url": "https://old.adilet.zan.kz/kaz/docs/V1900018889",
+    "file": "kk-addition-0.txt",
+    "sha256": "3eb48bc61e27dc130d64891953572fca3193a8fb0814f3c9bf4aaf4a91bcc253",
+    "chars": 417617
+  },
+  {
+    "lang": "en",
+    "url": "https://www.acquisition.gov/far/part-42",
+    "file": "en-addition-0.txt",
+    "sha256": "6cb222afae986bb7346ba7527194554867118c6627e23093adfe1440b3c63229",
+    "chars": 136123
+  },
+  {
+    "lang": "en",
+    "url": "https://www.acquisition.gov/far/part-49",
+    "file": "en-addition-1.txt",
+    "sha256": "4eda7d60ce6db1b82ad0cafa6e8d95d5e9626f50406dfbd214c9b28a546c05fa",
+    "chars": 166402
+  }
+]

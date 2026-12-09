@@ -103,8 +103,19 @@ function candidate(text,preferred,typed,excluded,wordOnly=false) {
 function suggest(text,preferred,typed="") {
   const excluded=new Set();
   const choices=candidate(text,preferred,typed,excluded);
-  if(!choices.length) return typed ? completeWord(text,preferred,typed) : [];
-  for(let i=0;i<2;i++) {
+  // Неудачное завершение первой ветви ещё допускает другое целое слово.
+  // Пустое множество означает, что язык или начальный токен не определён.
+  if(!choices.length && (typed || !excluded.size)) return typed ? completeWord(text,preferred,typed) : [];
+  if (!typed && preferred === "kk" && useLexicon) {
+    const wordHead = option => option.toLowerCase().match(/^\p{L}+/u)?.[0];
+    const heads = new Set(choices.map(wordHead));
+    for (const option of completeWord(text, preferred, "", 96, true)) {
+      if (!heads.has(wordHead(option))) choices.push(option);
+      heads.add(wordHead(option));
+      if (choices.length === 3) break;
+    }
+  }
+  for(let i=0;i<2 && choices.length<3;i++) {
     const [option]=candidate(text,preferred,typed,excluded);
     if(option && !choices.includes(option)) choices.push(option);
   }
@@ -154,10 +165,39 @@ onmessage=async ({data})=>{
         postMessage({id:data.id,choices});
         return;
       }
+      // У короткой реплики могут быть только общие кириллические буквы.
+      // Начальное казахское местоимение и язык предыдущей строки дают две опоры.
+      const before = data.before ?? data.text;
+      const continuedKazakh = !typed && useLexicon && (!data.language || data.language === "auto") &&
+        continuesKazakh(before, data.history, writerLexicons);
+      const preferred = continuedKazakh ? "kk" : data.language;
       const neural=!typed && useLexicon
-        ? contextualNextWords(data.text,data.before ?? data.text,data.language)
+        ? contextualNextWords(data.text,before,preferred,data.history)
         : suggest(data.text,data.language,typed);
-      const choices=data.compact ? compactChoices(neural,data.history || "",data.before || "",typed) : neural;
+      let agreePrior;
+      if (!typed && (!data.language || data.language === "auto" || data.language === "kk")) {
+        if (/(?:^|[.!?…,:;\n])\s*(?:мен|біз|сен|сіз|сендер|сіздер)\s/iu.test(before)) {
+          agreePrior = agreeKazakhProgressive;
+        } else if (useLexicon && data.history && /п\s+$/u.test(before)) {
+          // Копирование сказуемого из вопроса происходит после ранжирования.
+          // Та же проверка лица нужна и при вставке из истории.
+          const terms = before.toLowerCase().split(/[.!?…,:;\n]/u).at(-1).trim().split(/\s+/u);
+          const inferred = impliedKazakhAuxiliary(terms,data.history);
+          if (inferred) agreePrior = (_, options) => {
+            const stem = /^(?:жатыр|отыр|жүр|тұр)/u.exec(options[0])?.[0];
+            return stem && inferred.startsWith(stem) ? [inferred] : options;
+          };
+        }
+      }
+      let wordLanguage = typed || !data.compact || !neural.some(value => value.length === 1) ? "" :
+        writerLanguages.includes(preferred) ? preferred : writerLanguages[language(before)];
+      if (wordLanguage === "ru" && neural.some(value => value.length > 1)) {
+        const terms = before.toLowerCase().match(/(?:\p{L}+[ \t]+){1,3}$/u)?.[0].trim().split(/\s+/u) ?? [];
+        const evidence = nextWordEvidence(writerLexicons.ru?.nextWords ?? {}, terms);
+        const leading = evidence?.options[0];
+        if (!data.history || !leading || leading.share < .20 || leading.word.toLowerCase() !== neural[0]) wordLanguage = "";
+      }
+      const choices=data.compact ? compactChoices(neural,data.history || "",data.before || "",typed,agreePrior,wordLanguage) : neural;
       postMessage({id:data.id,choices});
     }
   } catch(error) {postMessage({id:data.id,error:String(error)});}

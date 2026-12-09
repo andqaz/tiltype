@@ -21,6 +21,10 @@ RUNTIME = Path(__file__).parent / "runtime"
 PLUGIN = ROOT / "plugin"
 SCRIPTS = (
     "completion",
+    "dictionaries",
+    "layout-correction",
+    "corrections",
+    "document-replacement",
     "settings",
     "settings-toolbar",
     "caret-prefix",
@@ -145,6 +149,9 @@ def build(model, zig, output, threshold=None, reserve_context=False):
                 for f in (PLUGIN / folder).rglob("*"):
                     if f.is_file():
                         z.write(f, f.relative_to(PLUGIN))
+            for language in ALPHABETS:
+                path = PLUGIN / "dictionaries" / (language + ".txt")
+                z.writestr(path.relative_to(PLUGIN).as_posix(), "\n".join(path.read_text("utf8").splitlines()[:18000]) + "\n")
             for name in SCRIPTS + ("settings-dialog",):
                 z.write(PLUGIN / "scripts" / (name + ".js"), "scripts/" + name + ".js")
             # Команды курсора сериализуются SDK в процесс редактора.
@@ -172,9 +179,29 @@ def build(model, zig, output, threshold=None, reserve_context=False):
                         "russian-agreement.js",
                         "lexical-completion.js",
                         "corpus-next-word.js",
+                        "reply-verb.js",
+                        "turn-openings.js",
+                        "spoken-context.js",
+                        "dialogue-alternatives.js",
+                        "dialogue-anchors.js",
+                        "word-support.js",
+                        "dialogue-language.js",
+                        "dialogue-topics.js",
+                        "household-words.js",
+                        "business-words.js",
+                        "document-reference.js",
+                        "contract-payer.js",
+                        "document-terms.js",
+                        "contract-phrase.js",
+                        "document-actions.js",
+                        "office-context.js",
+                        "everyday-words.js",
                         "next-word-context.js",
+                        "russian-usage.js",
                         "conversation-choices.js",
                         "kazakh-agreement.js",
+                        "kazakh-particles.js",
+                        "kazakh-turn-choices.js",
                         "conversation-adapter.js",
                         "worker.js",
                     )
@@ -232,7 +259,7 @@ def build(model, zig, output, threshold=None, reserve_context=False):
                 if name == "settings.html":
                     html = html.replace(
                         "</head>",
-                        "<style>label:has(#spelling),label:has(#layout),label:has(#proofing),label:has(#prediction-mode),[data-text=detail]{display:none!important}</style></head>",
+                        "<style>label:has(#spelling),label:has(#proofing),label:has(#prediction-mode),[data-text=detail]{display:none!important}</style></head>",
                     )
                 z.writestr(name, html)
         with ZipFile(package) as z:

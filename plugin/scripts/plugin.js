@@ -44,7 +44,7 @@
   /** @type {EditorPlugin} */
   const plugin = sdk.plugin;
   const modelOnly = typeof document !== "undefined" && document.documentElement?.dataset?.writer === "shared";
-  const POPUP_WIDTH = 240;
+  let popupSize = "";
   const VISIBLE_ROWS = 7;
   const TAB_KEY = 9;
   const ENTER_KEY = 13;
@@ -101,6 +101,28 @@
   /** @type {string|undefined} Контекст текущего словарного списка, подтверждённый редактором. */
   let wordBefore;
   let previewReady = false;
+  /** Подбирает размеры штатного окна по шрифту и строкам, видимым у курсора. */
+  function showSuggestionList(inlineFirst = false, force = true) {
+    const visible = inlineFirst ? items.slice(1) : items;
+    if (!visible.length) return;
+    const list = typeof document === "undefined" ? null : document.getElementById("ih_elements_id");
+    const row = list?.querySelector("li");
+    const style = row ? getComputedStyle(row) : null;
+    const metrics = list?.ownerDocument.createElement("canvas").getContext("2d");
+    if (metrics && style) metrics.font = style.font || (style.fontSize + " " + style.fontFamily);
+    const padding = style ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) : 10;
+    const width = Math.ceil(Math.max(...visible.map(({text}) =>
+      metrics ? metrics.measureText(text + "  [Tab]").width : (text.length + 6) * 7)) + padding + 6);
+    const frame = typeof window !== "undefined" ? window.frameElement : null;
+    const limit = frame?.ownerDocument.documentElement.clientWidth || 640;
+    const fittedWidth = Math.min(width, 640, Math.max(48, limit - 16));
+    const rows = Math.min(visible.length, VISIBLE_ROWS);
+    const height = helper.getItemsHeight(rows);
+    const size = fittedWidth + "/" + height;
+    if (force || popupSize !== size) helper.show(fittedWidth, height, false);
+    popupSize = size;
+  }
+
   function resetPreview() {
     previewReady = false;
     inline?.hide();
@@ -129,7 +151,7 @@
           const words = [choice,...items.map(i=>i.text).filter(s=>s!==choice)].slice(0,10);
           items = words.map((text,index)=>({id:revision+"-form-"+index,text}));
           helper.setItems(items);
-          if (!snapshot.length) helper.show(POPUP_WIDTH,helper.getItemsHeight(items.length),false);
+          showSuggestionList();
         }
       }
       if (!items.length || !(valid === true || valid && typeof valid === "object" && "visible" in valid && valid.visible)) return;
@@ -141,8 +163,11 @@
   function updatePreview() {
     if (!previewReady || !inline) return;
     const selected = helper.getSelectedItem() ?? items[0];
-    if (selected) inline.show((prediction?.separator ?? "") + selected.text.slice((prediction?.typed ?? prefix).length),
+    if (selected) {
+      const shown = inline.show((prediction?.separator ?? "") + selected.text.slice((prediction?.typed ?? prefix).length),
       items.length === 1, sdk.plugin.theme?.type === "dark", prediction?.caret.before ?? prefix);
+      showSuggestionList(Boolean(shown), false);
+    }
   }
 
   function hideSuggestions() {
@@ -288,8 +313,7 @@
         prediction = { caret, options: choices, typed, separator, trailingSpace: afterInsertion?.trailingSpace };
         items = choices.map((text, index) => ({ id: `prediction-${revision}-${index}`, text }));
         helper.setItems(items);
-        const width = choices.some(s => s.length > 36) ? 540 : choices.length > 1 ? 360 : POPUP_WIDTH;
-        helper.show(width, helper.getItemsHeight(choices.length), false);
+        showSuggestionList();
         previewItems();
         if (transaction && pendingStep === transaction) {
           if (transaction.queued > 0) {
@@ -366,8 +390,7 @@
     items = words.map((text, index) => ({ id: `${inputRevision}-${index}`, text }));
     helper.setItems(items);
     // Клавиатура остаётся у редактора, чтобы список не мешал набору текста.
-    const height = helper.getItemsHeight(Math.min(items.length, VISIBLE_ROWS));
-    helper.show(POPUP_WIDTH, height, false);
+    showSuggestionList();
     previewItems();
   }
 
@@ -393,7 +416,7 @@
     const previous = layoutContext && Date.now() - layoutContext.time <= LAYOUT_CONTEXT_MS
       ? layoutContext.language
       : null;
-    const correction = corrections.suggest(word, options, dictionaries, spellcheck.dictionaries, previous);
+    const correction = corrections.suggest(word, options, dictionaries, modelOnly ? {} : spellcheck.dictionaries, previous);
     if (!correction) return;
 
     const { text, layout } = correction;
@@ -421,6 +444,7 @@
   }
 
   function startSpellcheck() {
+    if (modelOnly) return;
     spellcheck.start().catch((error) => console.error("Autocomplete: Hunspell", error));
   }
 
@@ -540,11 +564,10 @@
     plugin.attachEditorEvent("onInputHelperClear", handleEditorClear);
     plugin.attachEditorEvent("onInputHelperInput", handleInput);
 
-    if (modelOnly) return;
     for (const language of dictionaryLanguages) {
       loadDictionary(language).then((dictionary) => {
         dictionaries[language] = dictionary;
-        if (prefix) {
+        if (prefix && !modelOnly) {
           inputRevision += 1;
           renderSuggestions();
         }

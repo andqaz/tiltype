@@ -69,3 +69,54 @@ split of the Wikimedia corpus described above. The shared Transformer weights
 are frozen. The adapter is linked to their SHA-256 digest.
 [OPUS OpenSubtitles v2024](https://opus.nlpl.eu/OpenSubtitles/v2024/)
 · [Kazakh source archive](https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2024/raw/kk.zip).
+
+## Everyday next-word counts
+
+The Russian and English tables use distinct clauses from Tatoeba. The English
+table also includes Taskmaster dialogue, and the Kazakh table uses Tatoeba,
+KSC2 and the training movies of OPUS OpenSubtitles. The learner counts complete
+word forms after adjacent and separated context words. The shared Transformer
+weights are unchanged. See the source and licence notices above.
+
+## Opening words in dialogue
+
+The turn-opening table counts utterance-initial sequences in distinct Tatoeba
+sentences, KSC2 utterances, Taskmaster dialogue, OpenAssistant training
+threads and the Kazakh OpenSubtitles training movies. Entries retain the
+sample size and counts for the most frequent alternatives. The wording of
+evaluation dialogues is not supplied to the trainer.
+
+## Spoken word forms
+
+The punctuation-aware tables use reviewed Russian OpenAssistant replies,
+English Taskmaster-1 Wizard-of-Oz turns and Kazakh OpenSubtitles training
+movies. Each entry requires occurrences in at least three distinct threads,
+dialogues or films. The trainer reserves whole threads and dialogues by ID
+and uses the previously reserved movie split for Kazakh.
+
+## Alternative spoken word forms
+
+The spoken-options tables count full word forms across distinct utterances.
+They use the OpenAssistant, Taskmaster and OpenSubtitles sources above. For
+Kazakh, additional short utterances with conversational markers are selected
+from the existing KSC2 training data, alongside Kazakh Tatoeba training
+sentences. The MCSKL evaluation transcripts are excluded from training and
+from this package.
+
+## Dialogue anchor counts
+
+The context tables combine training dialogues from OpenAssistant, Taskmaster
+and OpenSubtitles with Tatoeba training sentences and conversational Kazakh
+KSC2 utterances. They count inflected words across distinct clauses. MCSKL
+is used for evaluation only.
+
+The clause-leader and topic tables use the full training sentences from
+Tatoeba, and for Kazakh also KSC2 utterances and training films. Topic
+statistics link word families within a five-word window. No token from the
+MCSKL evaluation material is included in these tables.
+
+Household continuation tables count inflected words and short contexts in the existing training split. Russian noun frames combine attested adjective and noun lemmas with their governing preposition. Topic labels are shared between the trainer and the desktop Worker.
+
+Business continuation tables combine counts from the existing language corpora with Russian and Kazakh official texts from Adilet (Civil Code, Labour Code and records management rules) and English FAR parts 4, 32, 43 and 46 from Acquisition.gov. The training manifest lists the source URLs and checksums.
+
+Office topic and skip-context counts also use Adilet V1900018889 (Russian and Kazakh) and FAR parts 42 and 49. Russian terminology is inflected at training time with pymorphy3 and the OpenCorpora dictionary. The desktop engine uses the resulting form tables.

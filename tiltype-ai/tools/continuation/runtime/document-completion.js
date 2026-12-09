@@ -77,13 +77,47 @@ function priorCompletion(history, before, typed, phraseDepth = 3, evidence = {co
 }
 
 /** Формирует список по фактически добавляемому суффиксу, сохраняя порядок. */
-function compactChoices(neural, history, before, typed) {
-  const prior=priorCompletion(history,before,typed);
+function compactChoices(neural, history, before, typed, agreePrior = undefined, language = "") {
+  let prior=priorCompletion(history,before,typed);
+  if (prior && !typed && agreePrior) {
+    const agreed = agreePrior(before, [prior])[0];
+    // При смене лица переносим только согласованный глагол, чтобы вопрос
+    // собеседника не превратил утвердительный ответ в новый вопрос.
+    if (agreed !== prior) prior = agreed.match(/^\p{L}+/u)?.[0] ?? "";
+  }
   // У авторской цитаты в истории могут быть намеренные повторы. Ограничиваем
   // только зацикленный прогноз модели, прежде чем он попадёт во вставку Tab.
   const generated = typed ? neural : neural.map(text => text.replace(
     /(?<![\p{L}\p{M}’'-])(\p{L}+(?:[’'-]\p{L}+)*)[ \t]+\1[ \t]+\1(?![\p{L}\p{M}’'-]).*$/iu, "$1"));
-  const choices=[prior,...generated];
-  return [...new Set(choices.filter(s=>s && s.toLowerCase().startsWith(typed.toLowerCase()) &&
-    Array.from(s.slice(typed.length).trimEnd()).length>=2))].slice(0,3);
+  const choices=[prior,...generated].map(text => !typed && language === "en" && text === "i" ? "I" : text);
+  const valid = choices.filter(s=>s && s.toLowerCase().startsWith(typed.toLowerCase()) &&
+    (Array.from(s.slice(typed.length).trimEnd()).length>=2 || !typed && (language === "ru" && /^[авикосуя]$/iu.test(s) || language === "en" && /^[ai]$/iu.test(s))));
+  if (typed) return [...new Set(valid)].slice(0,3);
+  const head = text => text.toLowerCase().match(/^\p{L}+(?:['’-]\p{L}+)*/u)?.[0];
+  const unique = new Map();
+  for (const choice of valid) {
+    const word = head(choice) ?? choice;
+    if (!unique.has(word)) unique.set(word, choice);
+  }
+  // Повтор фрагмента в текущей реплике даёт локальную подсказку, даже
+  // если ни одного похожего предложения нет в корпусе.
+  const tokens = before.toLowerCase().split(/[.!?…\n]/u).at(-1).match(/\p{L}+(?:['’-]\p{L}+)*/gu) ?? [];
+  if (tokens.length >= 3 && /\p{L}\s+$/u.test(before)) {
+    const last = tokens.at(-1);
+    for (let i=tokens.length-3; i>=0; i--) {
+      if (tokens[i] !== last || (last.length < 4 && (i === 0 || tokens[i-1] !== tokens.at(-2)))) continue;
+      const echo = tokens[i+1];
+      if (echo.length >= 2 && echo !== last && !unique.has(echo)) {
+        const options = [...unique.values()];
+        // В удвоенном казахском сочетании деепричастия с коротким
+        // вспомогательным глаголом автор уже набрал полный образец.
+        const repeatedVerb = (language === "kk" || /[әғқңөұүһі]/u.test(last + echo)) && i === tokens.length-3 &&
+          /[аеийп]$/u.test(last) && /^(?:тұр|отыр|жүр|бер|қой|кет|ал|көр)$/u.test(echo);
+        options.splice(repeatedVerb ? 0 : 2,0,echo);
+        return options.slice(0,3);
+      }
+      break;
+    }
+  }
+  return [...unique.values()].slice(0,3);
 }

@@ -59,3 +59,8 @@ test("После пробела вставка останавливается п
   }
   assert.deepEqual(choose(["very very good"], "", "", ""), ["very very good"]);
 });
+test("Однобуквенное слово после пробела учитывает язык и регистр", () => {
+  assert.deepEqual(choose(["в"], "", "верю ", "", undefined, "ru"), ["в"]);
+  assert.deepEqual(choose(["i"], "", "perhaps ", "", undefined, "en"), ["I"]);
+  assert.deepEqual(choose(["в", "ма"], "", "болды ", "", undefined, "kk"), ["ма"]);
+});

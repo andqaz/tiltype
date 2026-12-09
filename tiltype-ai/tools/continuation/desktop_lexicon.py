@@ -42,12 +42,26 @@ def build_lexicon(directory: Path, language: str, weight_hash: str = "") -> str:
             if options:
                 pairs[key] = options
     usage = json.loads((directory / f"{language}-prefix-frequencies.json").read_text("utf-8"))
+    usage["business"] = json.loads((directory / f"{language}-business.json").read_text("utf8"))
+    usage["household"] = json.loads((directory / f"{language}-household.json").read_text("utf8"))
+    usage["turnOpenings"] = json.loads((directory / f"{language}-turn-openings.json").read_text("utf8"))
+    usage["everydayWords"] = json.loads((directory / f"{language}-everyday.json").read_text("utf8"))
+    usage["dialogueTopics"] = json.loads((directory / f"{language}-dialogue-topics.json").read_text("utf8"))
+    usage["clauseLeaders"] = json.loads((directory / f"{language}-clause-leaders.json").read_text("utf8"))
+    usage["dialogueAnchors"] = json.loads((directory / f"{language}-dialogue-anchors.json").read_text("utf8"))
+    usage["spokenOptions"] = json.loads((directory / f"{language}-spoken-options.json").read_text("utf8"))
+    usage["spokenContext"] = json.loads((directory / f"{language}-spoken-context.json").read_text("utf8"))
     usage["nextWords"] = json.loads((directory / f"{language}-next-words.json").read_text("utf-8-sig"))
+    if language == "kk":
+        usage["spokenRegister"] = json.loads((directory / "kk-spoken-register.json").read_text("utf8"))
+        usage["spokenBackoff"] = json.loads((directory / "kk-spoken-backoff.json").read_text("utf8"))
     if language == "kk" and weight_hash:
         dialogue = json.loads((directory / "kk-dialogue-adapter.json").read_text("utf8"))
         if dialogue["baseSha256"] == weight_hash:
             usage["dialogue"] = dialogue
     if language == "ru":
+        usage["usagePairs"] = json.loads((directory / "ru-usage-pairs.json").read_text("utf8"))
+        usage["nounFrames"] = json.loads((directory / "ru-noun-frames.json").read_text("utf8"))
         usage["grammar"] = json.loads((directory / "ru-grammar.json").read_text("utf-8"))
     return json.dumps(
         {"words": "\n".join(forms), "phrases": phrases, "pairs": pairs, **usage},

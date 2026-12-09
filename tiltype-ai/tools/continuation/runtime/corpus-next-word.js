@@ -37,7 +37,7 @@ function openingNextWord(index, term, legacy, confirm) {
 }
 
 /** Возвращает до трёх вариантов, сохраняя подтверждённую фразу модели целиком. */
-function blendNextWords(before, generated, index) {
+function blendNextWords(before, generated, index, verifyRank = undefined) {
   if (!index) return generated;
   const tail = before.toLowerCase().match(/(?:\p{L}+[ \t]+){1,3}$/u)?.[0];
   if (!tail) return generated;
@@ -48,11 +48,17 @@ function blendNextWords(before, generated, index) {
   const head = text => text?.match(/^\p{L}+(?:[-’']\p{L}+)*/u)?.[0]?.toLowerCase();
   const generatedHeads = generated.map(head);
   const proposals = [];
+  const gates = [0,.33,.14,.12];
   for (const {word,share} of options) {
     if (share < (size === 1 ? .12 : .06)) continue;
     const key = word.toLowerCase();
-    const neuralRank = generatedHeads.indexOf(key);
-    let text = neuralRank >= 0 ? generated[neuralRank] : word;
+    const visibleRank = generatedHeads.indexOf(key);
+    let neuralRank = visibleRank;
+    // Широкий поиск может вытеснить корпусного лидера из короткого списка.
+    // Проверяем слово напрямую лишь вблизи границы смены первой подсказки.
+    if (verifyRank && visibleRank < 0 && word === options[0].word &&
+        share >= gates[size] - .12 && share < gates[size]) neuralRank = verifyRank(key);
+    let text = visibleRank >= 0 ? generated[visibleRank] : word;
     // Одну букву Tab не экономит. Дополняем её только при устойчивом продолжении.
     if (text.length === 1) {
       const next = nextWordEvidence(index, [...terms, key]);
@@ -63,7 +69,6 @@ function blendNextWords(before, generated, index) {
   }
   if (!proposals.length) return generated;
   proposals.sort((a,b) => b.score - a.score);
-  const gates = [0,.33,.14,.12];
   const corpusFirst = proposals[0].score >= gates[size];
   const order = corpusFirst
     ? [proposals[0].text, generated[0], ...proposals.slice(1).map(option => option.text), ...generated]

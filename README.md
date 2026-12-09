@@ -1,8 +1,10 @@
-# TilType AI 1.9.5
+# TilType AI 1.9.20
 
 ## Русский
 
-TilType AI 1.9.5 дополняет слова и фразы в ONLYOFFICE на русском, казахском и английском. Подсказку можно принять клавишей **Tab**. Текст обрабатывается на вашем компьютере.
+[Что нового в 1.9.20 — примеры и скриншоты](docs/releases/1.9.20/README.md)
+
+TilType AI 1.9.20 дополняет слова и фразы в ONLYOFFICE на русском, казахском и английском. Подсказку можно принять клавишей **Tab**. Текст обрабатывается на вашем компьютере.
 
 - **Окончания по контексту.** После «на моем сто…» плагин предлагает «столе». Одно и то же начало «поез…» даёт разные формы в сочетаниях «к дальней поездке» и «отменили дальнюю поездку».
 - **Подсказки запоминают ваш выбор.** Если дважды набрать «Сәлем достар», в следующий раз после «Сәлем» плагин предложит «достар». Он также учитывает варианты, принятые по Tab. По умолчанию обучение действует в открытом документе. Выберите «На этом компьютере» в настройках, чтобы использовать привычные выражения в других документах.
@@ -14,7 +16,9 @@ TilType AI 1.9.5 дополняет слова и фразы в ONLYOFFICE на 
 
 ## Қазақша
 
-TilType AI 1.9.5 ONLYOFFICE редакторында қазақша, орысша және ағылшынша сөздер мен тіркестерді толықтырады. Ұсынысты енгізу үшін **Tab** пернесін басыңыз. Мәтін компьютеріңізде өңделеді.
+[1.9.20 нұсқасындағы жаңалықтар мен скриншоттар](docs/releases/1.9.20/README.md#қазақша--жаңалықтар)
+
+TilType AI 1.9.20 ONLYOFFICE редакторында қазақша, орысша және ағылшынша сөздер мен тіркестерді толықтырады. Ұсынысты енгізу үшін **Tab** пернесін басыңыз. Мәтін компьютеріңізде өңделеді.
 
 - **Мәтінге сай сөз тұлғасы.** Орысша «поез…» деп тергенде алдыңғы сөздерге қарай «к дальней поездке» немесе «отменили дальнюю поездку» деген нұсқа ұсынылады.
 - **Өзіңіз жиі қолданатын тіркестер.** «Сәлем достар» деп екі рет терсеңіз, келесі жолы «Сәлем» сөзінен кейін плагин «достар» сөзін ұсынады. Tab арқылы таңдаған сөздеріңіз де ескеріледі. Әдепкіде плагин ашық құжатта ғана үйренеді. Үйренген тіркестерді басқа құжаттарда қолдану үшін баптаулардан «Осы компьютерде» режимін таңдаңыз.
@@ -26,7 +30,9 @@ TilType AI 1.9.5 ONLYOFFICE редакторында қазақша, орысш�
 
 ## English
 
-TilType AI 1.9.5 completes words and phrases in English, Kazakh and Russian in ONLYOFFICE. Press **Tab** to accept a suggestion. Text is processed on your computer.
+[What’s new in 1.9.20, with screenshots](docs/releases/1.9.20/README.md#english--whats-new)
+
+TilType AI 1.9.20 completes words and phrases in English, Kazakh and Russian in ONLYOFFICE. Press **Tab** to accept a suggestion. Text is processed on your computer.
 
 - **Word endings follow the surrounding text.** In Russian, typing the same prefix yields different forms in “к дальней поездке” and “отменили дальнюю поездку”.
 - **Suggestions learn from your writing.** Type “Hello team” twice and the next time you type “Hello”, the plugin suggests “team”. It also learns from suggestions you accept with Tab. By default, learning applies to the open document. Select “On this computer” in settings to reuse familiar expressions across documents.

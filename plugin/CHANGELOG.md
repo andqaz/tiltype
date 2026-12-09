@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.9.20
+
+- Use previously mentioned documents and expense payers in business correspondence and contracts. Russian suggestions account for case and Kazakh replies for verb person.
+- Rank recurring phrases using Russian, Kazakh and English business lexicons and extended document context.
+- See the [multilingual release notes and screenshots](../docs/releases/1.9.20/README.md) for examples, installation and evaluation results.
+
+## 1.9.10
+
+- Rank opening suggestions with utterance-initial counts in all three languages. Preserve strongly supported contextual forms and agree singular and plural Kazakh replies with the speaker.
+
+## 1.9.9
+
+- Rank next-word suggestions using inflected word forms from everyday Russian, Kazakh and English text.
+
+## 1.9.8
+
+- Fit the suggestion popup to visible alternatives and their text.
+- Cross-check Russian dialogue suggestions against independent sentence usage.
+
+## 1.9.7
+
+- Restore automatic Russian-English keyboard layout correction after a space in the desktop editor and expose its preference.
+
+## 1.9.6
+
+- Use repeated word pairs from distinct contexts in the current document for Russian, Kazakh and English next-word suggestions.
+- Stop a generated suggestion when the same word repeats three times.
+- Match Kazakh progressive auxiliary verbs to the explicit subject in conversational suggestions.
+
 ## 1.9.5
 
 - Adapt Kazakh word predictions to conversational turns with a small dialogue-trained output layer.

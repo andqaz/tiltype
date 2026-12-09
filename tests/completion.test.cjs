@@ -430,3 +430,14 @@ test("Обработчик использует последний префик�
   plugin.inputHelper_onSelectItem(mouseChoice);
   assert.deepEqual(calls.at(-1), ["InputText", mouseChoice.text, "docu"]);
 });
+
+test("Настольная сборка включает раскладку при обновлении и сохраняет явное отключение", () => {
+  const storage = new Map();
+  const env = vm.createContext({document:{documentElement:{dataset:{writer:"shared"}}},
+    localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}});
+  const settings = vm.runInContext(readFileSync(resolve(pluginRoot,"../desktop/scripts/settings.js"),"utf8")+"\ncorrectionSettings",env);
+  storage.set("autocomplete-ru-kk-en.corrections", JSON.stringify({spelling:false,layout:false,language:"auto"}));
+  assert.equal(settings.read().layout,true);
+  settings.save({...settings.read(),layout:false});
+  assert.equal(settings.read().layout,false);
+});

@@ -1,0 +1,23 @@
+{
+ "ru": [
+ "переслать пришлите выслать отправить направить оригинал вложение вложенный письмо корреспонденция почтовый получение доставка конверт получатель адресат адрес зарегистрировать поступивший входящий исходящий журнал регистрация индекс канцелярия маршрут архив подшить",
+ "платёж счет-фактура банковский банк оплатить оплата аванс смета стоимость деньги перечисление возмещение бухгалтерия задолженность расходы неустойка пеня штраф бюджет накладная",
+ "договор контракт соглашение стороны заказчик поставщик подрядчик аренда расторжение поставка исполнение подписать подписание подписанный действие претензия гарантия обязательство нарушение",
+ "совещание заседание комиссия повестка протокол собрание голосование поручить поручение председатель поручено обсуждение рассмотрение секретарь участники",
+ "приказ работодатель работник кадры директор должность кадровый должностной трудовой уволить отпуск служебный удостоверение заявление командировка"
+ ],
+ "kk": [
+ "жолдау жіберу жіберемін жіберіңіз түпнұсқа көшірме хат мекенжай пошта кеңсе құжат тіркеу кіріс шығыс нөмірі мұрағат хатшы",
+ "төлем шот банк аудару қаражат қаржы шығыс аванс берешек құны өтеу есепшот айыппұл",
+ "шарт келісім тарап жеткізу мердігер тапсырыс міндеттеме орындаушы кепілдік тоқтату жалдау тауар өнім",
+ "жиналыс отырыс хаттама төраға комиссия талқылау мәселе күнтәртібі мәжіліс шешім баяндама",
+ "бұйрық қызметкер еңбек демалыс лауазым өтініш кадр директор қызметтік өкім іссапар"
+ ],
+ "en": [
+ "send sent forward attach attached original letter copy receipt confirm correspondence address postal envelope recipient archive reference register file email acknowledge enclose",
+ "payment invoice transfer bank reimburse expense budget cost payable balance fee interest account remittance settlement billed charges",
+ "contract contractor agreement terms supplier purchaser obligations lease parties breach terminate termination delivery deliver warranty consent signature execute indemnity",
+ "agenda minutes committee approve approval review meeting conference meeting chair resolution motion discussion board panel participants convene",
+ "employee payroll leave employer staff appointment vacancy department position memorandum policy personnel director employment"
+ ]
+}

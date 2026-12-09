@@ -40,14 +40,20 @@ const correctionSettings = (() => {
 
   /** Возвращает текущие настройки профиля редактора. @returns {CorrectionSettings} */
   function read() {
+    let desktopLayout = true;
     try {
       const text = localStorage.getItem(storageKey);
-      if (text) current = parse(JSON.parse(text)) ?? current;
+      if (text) {
+        const stored = JSON.parse(text);
+        current = parse(stored) ?? current;
+        // Старые настольные версии сохраняли false даже при скрытом переключателе.
+        if (stored?.desktopLayoutConfigured === true) desktopLayout = current.layout;
+      }
     } catch (error) {
       console.warn("Autocomplete: unable to read preferences", error);
     }
     if (typeof document !== "undefined" && document.documentElement?.dataset?.writer === "shared") {
-      return { ...current, spelling: false, layout: false, proofing: false, predictionMode: "phrases" };
+      return { ...current, spelling: false, layout: desktopLayout, proofing: false, predictionMode: "phrases" };
     }
     return current;
   }
@@ -58,7 +64,9 @@ const correctionSettings = (() => {
    * @throws При недоступности хранилища редактора.
    */
   function save(settings) {
-    localStorage.setItem(storageKey, JSON.stringify(settings));
+    localStorage.setItem(storageKey, JSON.stringify(
+      typeof document !== "undefined" && document.documentElement?.dataset?.writer === "shared"
+        ? { ...settings, desktopLayoutConfigured: true } : settings));
     current = settings;
   }
 
